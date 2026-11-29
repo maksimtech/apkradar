@@ -8,14 +8,14 @@ sets the names its connections went to against the DEX.
 
 Measured on 2026-10-15 on a children's tracing app, first launch after `pm clear`,
 nobody touching the screen: an ad request to googleads.g.doubleclick.net within the
-first second, then eight hosts in the first eighteen seconds, five of them carried
+first second, then seven hosts in the first eighteen seconds, four of them carried
 nowhere in the DEX because the ad's own content requests them at runtime — and
 fundingchoicesmessages.google.com, the consent platform of the SDK in the DEX, never
 contacted. Neither half could show that alone.
 
 What it reads is names, not content. A connection is named by the server name of its
-TLS ClientHello, by the Host header of a plain HTTP request, by the DNS answer for its
-address, or, when nothing names it, by the address. Nothing is decrypted, and nothing
+TLS ClientHello, by the Host header of a plain HTTP request, by the DNS answer its
+address had when it opened, or, when nothing names it, by the address. Nothing is decrypted, and nothing
 is contacted: the capture is a file already on disk.
 """
 from __future__ import annotations
@@ -226,6 +226,19 @@ class _Connection:
     http: str | None = None
 
 
+def _name_at(answers: list[tuple[float, str]], when: float) -> str:
+    """The name an address had been answered for when a flow to it opened.
+
+    Measured on 2026-11-29: a QUIC flow to googleads.g.doubleclick.net's address at
+    0.46 s was named www.googletagservices.com, answered with the same addresses at
+    3.79 s, and the ad request read as a tag server. An address answered only after
+    the flow opened was resolved before the capture began; the first answer after it
+    is the nearest evidence there is.
+    """
+    before = [name for at, name in answers if at <= when]
+    return before[-1] if before else answers[0][1]
+
+
 def read_capture(path: str | Path) -> Capture:
     """The hosts a capture's connections went to, by first contact.
 
@@ -236,7 +249,10 @@ def read_capture(path: str | Path) -> Capture:
     start: float | None = None
     last = 0.0
     packets = 0
-    named_by_dns: dict[str, str] = {}
+    # Every answer for an address, with when it came: Google answers many names with
+    # the same addresses, so the last answer of the capture is not the name a flow
+    # was opened to (_name_at).
+    named_by_dns: dict[str, list[tuple[float, str]]] = {}
     asked: dict[str, None] = {}
     connections: dict[tuple[str, int, int, int], _Connection] = {}
     for ts, frame in _records(path):
@@ -260,7 +276,7 @@ def read_capture(path: str | Path) -> Capture:
                 asked.setdefault(name)
             for address in addresses:
                 if names:
-                    named_by_dns[address] = names[0]
+                    named_by_dns.setdefault(address, []).append((ts - start, names[0]))
             continue
         server, port, client = (dst, dport, sport) if dport < sport else (src, sport, dport)
         conn = connections.setdefault((server, port, proto, client), _Connection(first=ts - start))
@@ -279,7 +295,7 @@ def read_capture(path: str | Path) -> Capture:
         elif conn.http:
             name, how = conn.http, "http"
         elif server in named_by_dns:
-            name, how = named_by_dns[server], "dns"
+            name, how = _name_at(named_by_dns[server], conn.first), "dns"
         else:
             name, how = server, "address"
         entry = gathered.setdefault(name, {"first": conn.first, "bytes": 0, "how": set(), "cleartext": False})
