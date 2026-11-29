@@ -314,6 +314,29 @@ class ClassificationTestCase(unittest.TestCase):
         self.assertEqual(vendor_of("api.map.baidu.com"), "Baidu Inc. (China)")
         self.assertEqual(vendor_of("googleapis.com"), "Google LLC (USA)")
 
+    def test_the_google_ad_hosts_of_a_measured_app_are_named(self):
+        """Measured on a children's app with AdMob, on a moto g17.
+
+        In the observe-device capture of 2026-11-29 the Entity column was empty for
+        three of the seven hosts, and tpc.googlesyndication.com, the ad creatives,
+        carried 352,684 bytes: the most of any. pagead2.googlesyndication.com sat in
+        the code's host list but was left out of the hosts under a vendor. The short
+        links are in the same app's code; lh3.googleusercontent.com was contacted in
+        both captures of 2026-10-15.
+        """
+        for host in (
+            "pagead2.googlesyndication.com", "tpc.googlesyndication.com",
+            "www.googletagservices.com", "lh3.googleusercontent.com",
+            "goo.gl", "goo.gle", "g.co",
+        ):
+            with self.subTest(host=host):
+                self.assertEqual(vendor_of(host), "Google LLC (USA)")
+
+    def test_a_google_hosting_domain_does_not_name_its_customer(self):
+        """appspot.com serves whoever deployed there: the operator of
+        admob-gmats.uc.r.appspot.com is not read off the domain."""
+        self.assertIsNone(vendor_of("admob-gmats.uc.r.appspot.com"))
+
     def test_an_unknown_host_has_no_vendor(self):
         self.assertIsNone(vendor_of("api.met.no"))
 
