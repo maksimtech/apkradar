@@ -109,12 +109,24 @@ RESERVED_TLDS = frozenset({"example", "test", "invalid", "localhost"})
 # would put legal conclusions about a hundred national weather services into a
 # letter to a DPO. What this does is answer one question it can answer: is this
 # host one of the companies this tool already reports on.
+#
+# A vendor is several registrable domains, and a missing one is silent: a host of
+# Google's ad network read as no vendor at all. googlesyndication.com (the ad
+# creatives) and googletagservices.com were contacted by a children's app with
+# AdMob in its first minute, with nobody touching the screen. A hosting domain
+# is not a vendor: appspot.com serves whoever deployed there.
 VENDOR_HOSTS = {
     "google.com": "Google LLC (USA)",
     "googleapis.com": "Google LLC (USA)",
     "gstatic.com": "Google LLC (USA)",
     "googleadservices.com": "Google LLC (USA)",
     "doubleclick.net": "Google LLC (USA)",
+    "googlesyndication.com": "Google LLC (USA)",
+    "googletagservices.com": "Google LLC (USA)",
+    "googleusercontent.com": "Google LLC (USA)",
+    "goo.gl": "Google LLC (USA)",
+    "goo.gle": "Google LLC (USA)",
+    "g.co": "Google LLC (USA)",
     "facebook.com": "Meta Platforms Inc. (USA)",
     "fbcdn.net": "Meta Platforms Inc. (USA)",
     "amazonaws.com": "Amazon Web Services (USA)",

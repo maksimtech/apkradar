@@ -175,7 +175,7 @@ SHA256:  954967bb3c9b940c16edb981242461b03c34f0e60671f42793c07a46190d64b3
 
 🌐 Hosts in the code (40 endpoints, 4 references)
 Carried in the DEX — reachable by the code, not observed in traffic.
-   🌍 Of those, under a vendor this tool reports on (6)
+   🌍 Of those, under a vendor this tool reports on (7)
 ╭──────────────────────────────────────┬──────────────────╮
 │ Host                                 │ Entity           │
 ├──────────────────────────────────────┼──────────────────┤
@@ -183,6 +183,7 @@ Carried in the DEX — reachable by the code, not observed in traffic.
 │ fcmregistrations.googleapis.com      │ Google LLC (USA) │
 │ firebase.google.com                  │ Google LLC (USA) │
 │ firebaseinstallations.googleapis.com │ Google LLC (USA) │
+│ goo.gle                              │ Google LLC (USA) │
 │ issuetracker.google.com              │ Google LLC (USA) │
 │ play.google.com                      │ Google LLC (USA) │
 ╰──────────────────────────────────────┴──────────────────╯
@@ -219,7 +220,7 @@ Play Core. For more on this, see
 [Reading the results](#reading-the-results).
 
 The hosts are the string literals in the app's code that look like servers; the
-six under a vendor APKRadar reports on are listed apart. They say what the code
+seven under a vendor APKRadar reports on are listed apart. They say what the code
 can reach, not what it contacted — see [Hosts in the code](#hosts-in-the-code).
 
 The `⚖️  Provisions applied` block lists, for each finding, the provision it

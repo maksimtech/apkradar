@@ -132,6 +132,14 @@ no version in this file has ever matched — 40 is not a month, and
   folder; `CON` would have written the APK to the console and then read the keyboard. A name whose
   stem is a device name (the stem, because Windows 10 reads `NUL.apk` the same way) now falls back
   to `base.apk`.
+- **Google's ad network is named as Google (#155).** On the first `observe-device` run on a phone,
+  on 2026-11-29, a children's app with AdMob contacted seven hosts in 65 s, and three of them were
+  under no vendor: `www.googletagservices.com`, `pagead2.googlesyndication.com` and
+  `tpc.googlesyndication.com`, which serves the ad creatives and was the largest flow of the capture
+  (352,684 bytes). The vendor table knew five of Google's domains. It now also knows
+  `googlesyndication.com`, `googletagservices.com`, `googleusercontent.com` and the short links
+  `goo.gl`, `goo.gle`, `g.co`. `appspot.com` stays out: it serves whoever deployed there. No score
+  changes, because hosts never count toward it. The README example gains `goo.gle` under Google.
 
 ### Security
 
