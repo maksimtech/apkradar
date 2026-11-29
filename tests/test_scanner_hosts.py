@@ -318,11 +318,11 @@ class ClassificationTestCase(unittest.TestCase):
         """Measured on a children's app with AdMob, on a moto g17.
 
         In the observe-device capture of 2026-11-29 the Entity column was empty for
-        three of the seven hosts, and tpc.googlesyndication.com, the ad creatives,
-        carried 352,684 bytes: the most of any. pagead2.googlesyndication.com sat in
-        the code's host list but was left out of the hosts under a vendor. The short
-        links are in the same app's code; lh3.googleusercontent.com was contacted in
-        both captures of 2026-10-15.
+        tpc.googlesyndication.com, the ad creatives, which carried 352,684 bytes: the
+        most of any. pagead2.googlesyndication.com sat in the code's host list but was
+        left out of the hosts under a vendor, and the app asked DNS for
+        www.googletagservices.com. The short links are in the same app's code;
+        lh3.googleusercontent.com was contacted in both captures of 2026-10-15.
         """
         for host in (
             "pagead2.googlesyndication.com", "tpc.googlesyndication.com",

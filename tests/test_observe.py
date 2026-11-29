@@ -101,6 +101,46 @@ def test_a_connection_without_a_server_name_is_named_by_the_dns_answer(tmp_path)
     assert found["quic.example"].how == frozenset({"dns"})
 
 
+def test_a_later_answer_for_the_same_address_does_not_rename_a_connection(tmp_path):
+    """Google answers many names with the same addresses. Measured on 2026-11-29 on the
+    children's app, first capture: DNS gave googleads.g.doubleclick.net at 0.05 s, a
+    QUIC flow went to that address at 0.46 s, and at 3.79 s www.googletagservices.com
+    was answered with the same four addresses. The report named the flow after the
+    last answer, so the ad request read as www.googletagservices.com at 0.5 s. The
+    app connected to the name it had been given when it connected."""
+    packets = [
+        (1.0, ip(DNS, PHONE, udp(53, 5353, dns_response("ads.example", GOOGLE, ident=1)))),
+        (1.1, ip(PHONE, GOOGLE, udp(40001, 443, b"\xc0" + b"\x00" * 60))),
+        (4.0, ip(DNS, PHONE, udp(53, 5354, dns_response("tags.example", GOOGLE, ident=2)))),
+    ]
+    found = by_name(observe.read_capture(write_capture(tmp_path / "c.pcap", packets)))
+    assert list(found) == ["ads.example"]
+
+
+def test_a_connection_after_a_second_answer_takes_the_second_name(tmp_path):
+    packets = [
+        (1.0, ip(DNS, PHONE, udp(53, 5353, dns_response("ads.example", GOOGLE, ident=1)))),
+        (1.1, ip(PHONE, GOOGLE, udp(40001, 443, b"\xc0" + b"\x00" * 60))),
+        (4.0, ip(DNS, PHONE, udp(53, 5354, dns_response("tags.example", GOOGLE, ident=2)))),
+        (4.1, ip(PHONE, GOOGLE, udp(40002, 443, b"\xc0" + b"\x00" * 60))),
+    ]
+    found = by_name(observe.read_capture(write_capture(tmp_path / "c.pcap", packets)))
+    assert found["ads.example"].first_seen == pytest.approx(0.1)
+    assert found["tags.example"].first_seen == pytest.approx(3.1)
+
+
+def test_a_connection_older_than_every_answer_takes_the_first_one(tmp_path):
+    """An address resolved before the capture started has no answer before its flow.
+    The first answer after it is the nearest evidence the capture holds."""
+    packets = [
+        (1.0, ip(PHONE, GOOGLE, udp(40001, 443, b"\xc0" + b"\x00" * 60))),
+        (2.0, ip(DNS, PHONE, udp(53, 5353, dns_response("early.example", GOOGLE, ident=1)))),
+        (3.0, ip(DNS, PHONE, udp(53, 5354, dns_response("late.example", GOOGLE, ident=2)))),
+    ]
+    found = by_name(observe.read_capture(write_capture(tmp_path / "c.pcap", packets)))
+    assert list(found) == ["early.example"]
+
+
 def test_an_address_nothing_names_is_reported_as_the_address(tmp_path):
     packets = [(1.0, ip(PHONE, "203.0.113.9", tcp(40001, 8443, b"\x00" * 10)))]
     found = by_name(observe.read_capture(write_capture(tmp_path / "c.pcap", packets)))
@@ -189,9 +229,10 @@ def test_the_recorded_first_launch_names_the_ad_server_first():
     assert capture.hosts[0].first_seen < 2.0
 
 
-def test_the_recorded_first_launch_asked_dns_for_the_quic_host_too():
-    """www.googletagservices.com went over QUIC, whose packets the fixture does not
-    keep; its DNS query is there."""
+def test_the_recorded_first_launch_asked_dns_for_a_host_it_never_contacted():
+    """www.googletagservices.com is asked of DNS and answered with googleads'
+    addresses. This said it went over QUIC: in the full capture that QUIC flow opened
+    to googleads.g.doubleclick.net, before the answer came (#157)."""
     assert "www.googletagservices.com" in observe.read_capture(RECORDED).dns_names
 
 

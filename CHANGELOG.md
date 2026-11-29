@@ -133,13 +133,22 @@ no version in this file has ever matched — 40 is not a month, and
   stem is a device name (the stem, because Windows 10 reads `NUL.apk` the same way) now falls back
   to `base.apk`.
 - **Google's ad network is named as Google (#155).** On the first `observe-device` run on a phone,
-  on 2026-11-29, a children's app with AdMob contacted seven hosts in 65 s, and three of them were
-  under no vendor: `www.googletagservices.com`, `pagead2.googlesyndication.com` and
+  on 2026-11-29, a children's app with AdMob contacted `pagead2.googlesyndication.com` and
   `tpc.googlesyndication.com`, which serves the ad creatives and was the largest flow of the capture
-  (352,684 bytes). The vendor table knew five of Google's domains. It now also knows
+  (352,684 bytes), and both were under no vendor. The vendor table knew five of Google's domains. It now also knows
   `googlesyndication.com`, `googletagservices.com`, `googleusercontent.com` and the short links
   `goo.gl`, `goo.gle`, `g.co`. `appspot.com` stays out: it serves whoever deployed there. No score
   changes, because hosts never count toward it. The README example gains `goo.gle` under Google.
+- **A flow named by DNS takes the name its address had when it opened (#157).** A connection with
+  no server name, which is QUIC mostly, was named by the last DNS answer of the whole capture for
+  its address. Google answers many names with the same addresses. On 2026-11-29, a QUIC flow opened
+  at 0.46 s to the address just answered for `googleads.g.doubleclick.net`. At 3.79 s
+  `www.googletagservices.com` got the same addresses, and the report showed the ad request as that
+  host. In a second capture, mostly QUIC, `googleads.g.doubleclick.net` was missing altogether. A
+  flow now takes the last answer at or before it opened, or the first one after it when the address
+  was resolved before the capture. Re-read this way, the captures of 2026-10-15 never contacted
+  `www.googletagservices.com`: "five of eight hosts carried nowhere in the DEX", below, was four of
+  seven.
 
 ### Security
 

@@ -112,9 +112,10 @@ RESERVED_TLDS = frozenset({"example", "test", "invalid", "localhost"})
 #
 # A vendor is several registrable domains, and a missing one is silent: a host of
 # Google's ad network read as no vendor at all. googlesyndication.com (the ad
-# creatives) and googletagservices.com were contacted by a children's app with
-# AdMob in its first minute, with nobody touching the screen. A hosting domain
-# is not a vendor: appspot.com serves whoever deployed there.
+# creatives) was contacted by a children's app with AdMob in its first minute,
+# with nobody touching the screen, and the same app asked DNS for
+# googletagservices.com. A hosting domain is not a vendor: appspot.com serves
+# whoever deployed there.
 VENDOR_HOSTS = {
     "google.com": "Google LLC (USA)",
     "googleapis.com": "Google LLC (USA)",
