@@ -124,6 +124,12 @@ no version in this file has ever matched — 40 is not a month, and
 
 ### Fixed
 
+- **An article fetched only to be cached no longer unverifies the cited ones (#167).** The GDPR
+  articles in `ALSO_FETCH` (4, 5, 6, 7, 9, 13, 28, 46) were requested with the cited ones, and
+  `parse_articles` raised for any article missing from the page: a page without art. 28, which no
+  finding cites, made the act `unavailable` and took the hash of art. 46, on the page and intact,
+  with it. Those articles are now optional: cached when the page has them, skipped when it does not.
+  A cited article missing still makes the act unavailable.
 - **A law page whose charset is no text encoding is a fetch error (#165).** httpx keeps any
   charset `codecs.lookup` knows, and `base64`, `hex`, `rot13` and `zlib` are codecs but no text
   encodings: decoding the body with one raised `LookupError`, which nothing caught. A 200 with

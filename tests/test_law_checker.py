@@ -40,10 +40,12 @@ def _result(trackers=False, transfers=False, sensitive=False, permission=LOCATIO
 
 
 def _fake_fetch(suffix=""):
-    """fetch_provisions returning every cited reference of the requested articles."""
+    """fetch_provisions returning every cited reference of the requested articles,
+    the optional ones included; each call is recorded with both, cited first."""
     calls = []
 
-    def fake(act, articles, now=None, **kwargs):
+    def fake(act, articles, now=None, optional=(), **kwargs):
+        articles = (*articles, *optional)
         calls.append((act, articles))
         stamp = law_fetcher.utc_stamp(now)
         refs = {ref for pairs in FINDING_ARTICLES.values() for a, ref in pairs if a == act}

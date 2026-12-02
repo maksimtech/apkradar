@@ -273,12 +273,15 @@ def check(
     origins: dict[Act, str] = {}
     for act in acts:
         refs = list(dict.fromkeys(ref for _, a, ref in cited if a == act))
-        # The articles cited ("32(1)(a)" is part of article 32) and ALSO_FETCH
-        articles = tuple(dict.fromkeys(
-            [ref.split("(")[0] for ref in refs] + list(ALSO_FETCH.get(act, ()))
-        ))
+        # The articles cited ("32(1)(a)" is part of article 32) must be in the
+        # text; ALSO_FETCH's are cached when they are there, and one missing
+        # does not unverify the ones cited (#167)
+        articles = tuple(dict.fromkeys(ref.split("(")[0] for ref in refs))
+        optional = tuple(a for a in ALSO_FETCH.get(act, ()) if a not in articles)
         try:
-            by_article, origin = law_fetcher.fetch_provisions_from(act, articles, now=now, client=client)
+            by_article, origin = law_fetcher.fetch_provisions_from(
+                act, articles, optional=optional, now=now, client=client
+            )
             # The article being there is not enough: each reference cited is
             # checked against the text just parsed. A point the parser missed
             # used to fall back to the cache, old hash and date included, under
