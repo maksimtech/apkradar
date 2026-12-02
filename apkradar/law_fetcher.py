@@ -522,18 +522,21 @@ def _split_flat_paragraphs(body: list, number: str) -> dict[str, str]:
     return _parse_paragraphs(groups, number)
 
 
-def parse_articles(html: str, articles: tuple[str, ...], source: str | None = None) -> dict[str, str]:
+def parse_articles(
+    html: str, articles: tuple[str, ...], source: str | None = None, optional: tuple[str, ...] = ()
+) -> dict[str, str]:
     """
     Extract articles from an EUR-Lex page (Official Journal or consolidated
     layout) or a Normattiva article page; `source` is who served it, for the
-    error message.
+    error message. `optional` articles are read when the page has them and
+    left out when it does not: they are fetched to be cached, not cited (#167).
 
     Returns:
         Text by reference, for each article and each of its paragraphs and
         points: {"5": ..., "5(1)": ..., "5(1)(a)": ...}.
 
     Raises:
-        LawFetchError: an article is missing, e.g. the page is not the act.
+        LawFetchError: an article of `articles` is missing, e.g. the page is not the act.
     """
     builder = _TreeBuilder()
     builder.feed(html)
@@ -542,7 +545,7 @@ def parse_articles(html: str, articles: tuple[str, ...], source: str | None = No
     by_id = {e.attrs["id"]: e for e in _elements(builder.root) if e.tag == "div" and "id" in e.attrs}
 
     texts: dict[str, str] = {}
-    for number in articles:
+    for number in dict.fromkeys((*articles, *optional)):
         article = by_id.get(f"art_{number}")
         if article is not None:
             parsed = _parse_eli_article(article, number)
@@ -552,6 +555,8 @@ def parse_articles(html: str, articles: tuple[str, ...], source: str | None = No
                 or _parse_consolidated_article(builder.root, number)
             )
         if not parsed.get(number):
+            if number not in articles:
+                continue
             page = f"the {source} page" if source else "the page"
             raise LawFetchError(f"Article {number} not found in {page}", source=source, reached=True)
         texts.update(parsed)
@@ -754,6 +759,7 @@ def fetch_provisions_from(
     act: Act,
     articles: tuple[str, ...],
     *,
+    optional: tuple[str, ...] = (),
     lang: str = "IT",
     now: datetime | None = None,
     client: httpx.Client | None = None,
@@ -761,17 +767,19 @@ def fetch_provisions_from(
     """As fetch_provisions, with the source that served the text: "Cellar", "EUR-Lex" or "Normattiva".
 
     A report names that source, not the act's publisher: the EU texts come from Cellar, and naming EUR-Lex
-    claimed a verification against a site the text did not come from.
+    claimed a verification against a site the text did not come from. `optional` articles are fetched as
+    well and may be missing from the text, as in `parse_articles`; a page that cannot be fetched still fails.
     """
     if act.source == "Normattiva":
         texts: dict[str, str] = {}
-        for article in articles:
+        for article in dict.fromkeys((*articles, *optional)):
             html = fetch_html(NORMATTIVA_URL.format(urn=act.celex, article=article), client=client)
-            texts.update(parse_articles(html, (article,), "Normattiva"))
+            required = tuple(a for a in (article,) if a in articles)
+            texts.update(parse_articles(html, required, "Normattiva", optional=(article,)))
         source = "Normattiva"
     else:
         html, source = _fetch_act_page(act, lang, client=client)
-        texts = parse_articles(html, articles, source)
+        texts = parse_articles(html, articles, source, optional=optional)
     fetched_at = utc_stamp(now or datetime.now(UTC))
     return {
         ref: Provision.from_text(ref, text, fetched_at, act.celex)
