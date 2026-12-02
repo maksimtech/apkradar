@@ -17,6 +17,8 @@ it is as long as those 67 are, which run up to 1,841.
 
 from __future__ import annotations
 
+import pytest
+
 from apkradar import observe
 from tests.capture_files import client_hello, dns_response, ip, tcp, udp, write_capture
 
@@ -97,3 +99,52 @@ def test_a_gap_is_not_read_across(tmp_path):
 
 def test_a_short_hello_in_one_segment_is_read_as_before(tmp_path):
     assert names(tmp_path, segments(client_hello("a.example"), [])) == {"a.example": frozenset({"tls"})}
+
+
+# A malformed ClientHello gives no name, and a field that runs past its end is
+# not read as a shorter one. These are derived from a valid hello, byte by byte:
+# no capture held one.
+SHORT = observe._handshake(client_hello("ads.example"))
+BODY = SHORT[4:]
+# Offsets in BODY: 34 session id length, 35 cipher suites length, 39 compression
+# methods length, 41 extensions length, 45 server_name extension length,
+# 49 the first entry's kind, 50 its length.
+
+
+def record(handshake: bytes) -> bytes:
+    return b"\x16\x03\x01" + len(handshake).to_bytes(2, "big") + handshake
+
+
+def changed(at: int, value: bytes) -> bytes:
+    return BODY[:at] + value + BODY[at + len(value):]
+
+
+def plus_one(at: int) -> bytes:
+    return changed(at, (int.from_bytes(BODY[at:at + 2], "big") + 1).to_bytes(2, "big"))
+
+
+@pytest.mark.parametrize(("stream", "expected"), [
+    (record(b"\x01\x00"), (False, None)),                                  # not 4 bytes of header yet
+    (record(b"\x02" + SHORT[1:]), (True, None)),                           # a ServerHello, not a ClientHello
+    (record(b"\x01" + (observe._HELLO_LIMIT + 1).to_bytes(3, "big")), (True, None)),  # longer than any
+    (record(SHORT), (True, "ads.example")),
+], ids=["header-cut", "not-a-client-hello", "over-the-limit", "valid"])
+def test_the_handshake_header_is_checked_before_the_body(stream, expected):
+    assert observe._server_name(stream) == expected
+
+
+@pytest.mark.parametrize("hello", [
+    BODY[:34],                  # cut before the session id
+    BODY[:35],                  # cut before the cipher suites
+    BODY[:37],                  # cipher suites cut
+    BODY[:40],                  # compression methods cut
+    changed(41, b"\xff\xff"),   # extensions longer than the body
+    plus_one(45),               # server_name extension longer than the extensions
+    plus_one(50),               # its entry longer than the extension
+    changed(49, b"\x01"),       # its only entry is not a host_name
+    BODY[:41] + b"\x00\x00",    # no extensions, so no server_name
+], ids=["session-id", "cipher-suites", "cipher-suites-cut", "compression", "extensions",
+        "extension", "entry", "not-host-name", "no-extensions"])
+def test_a_malformed_hello_gives_no_name(hello):
+    assert observe._name_in(BODY) == "ads.example", "the body they are derived from has one"
+    assert observe._name_in(hello) is None
