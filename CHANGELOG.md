@@ -139,6 +139,15 @@ no version in this file has ever matched — 40 is not a month, and
   `googlesyndication.com`, `googletagservices.com`, `googleusercontent.com` and the short links
   `goo.gl`, `goo.gle`, `g.co`. `appspot.com` stays out: it serves whoever deployed there. No score
   changes, because hosts never count toward it. The README example gains `goo.gle` under Google.
+- **Normattiva's footnote references and omissis are not hashed as law text, and the law's own
+  brackets are kept (#161).** Normattiva shows amended text as `((…))` in an `ins-akn` element, and
+  uses the same element for `((57))`, a reference to a footnote, and `((...))`, where words were
+  repealed. Every `((` and `))` was replaced by a space, so CdC 49(1)(g), cited by the audit, was
+  hashed as "…del professionista; 57", and a `))` closing a nested reference ("lettera b))") was
+  lost. The markers are now dropped and only Normattiva's brackets removed, on the page's tree.
+  The hash of CdC 21 and 49 changes once, the law unchanged: each cached entry now records the
+  version of the normalisation (`normalisation`, 2), and an entry from before is replaced without
+  "the text … changed since the last audit". Its version date becomes the day it is fetched again.
 - **A flow named by DNS takes the name its address had when it opened (#157).** A connection with
   no server name, which is QUIC mostly, was named by the last DNS answer of the whole capture for
   its address. Google answers many names with the same addresses. On 2026-11-29, a QUIC flow opened
@@ -149,6 +158,14 @@ no version in this file has ever matched — 40 is not a month, and
   was resolved before the capture. Re-read this way, the captures of 2026-10-15 never contacted
   `www.googletagservices.com`: "five of eight hosts carried nowhere in the DEX", below, was four of
   seven.
+- **A URL with the publisher's domain as `user:password` is not its privacy page (#159).**
+  `https://example.com:x@attacker.net/privacy` corroborated example.com: the `:` after the domain
+  passed for a port, and the host of that URL is attacker.net, with `example.com:x` as user name
+  and password (RFC 3986 §3.2.1). The policy URL made the Play domain verified, and the letter's
+  art. 32 statements with it. A policy URL now counts only when its host, read as a client reads
+  it, is the domain or `www.` and the domain. A URL whose host cannot be read
+  (`https://example.com:]`) no longer stops the search either: its error left `mentions_of`, and the
+  policy page further on was never reached.
 - **A ClientHello longer than one TCP segment keeps its server name (#163).** The name was read
   from each segment on its own. Cut inside the name, it came out as a prefix: `ads.stra` for
   `ads.straddle.example`, a host that does not exist, reported as contacted. Cut before the
