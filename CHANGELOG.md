@@ -124,6 +124,11 @@ no version in this file has ever matched — 40 is not a month, and
 
 ### Fixed
 
+- **A nested Normattiva point no longer overwrites the point that holds it (#169).** Every
+  `pointedList-rest-akn` at any depth in a paragraph was read as one of its points, so a list
+  inside point `a)` whose first item is also `a)` was written over it: the cited `(1)(a)` would
+  have carried the sub-point alone. Only the outermost lists are the paragraph's points now; a
+  nested one stays in the text of its point. Latent: no recorded Normattiva page has nested lists.
 - **An article fetched only to be cached no longer unverifies the cited ones (#167).** The GDPR
   articles in `ALSO_FETCH` (4, 5, 6, 7, 9, 13, 28, 46) were requested with the cited ones, and
   `parse_articles` raised for any article missing from the page: a page without art. 28, which no
