@@ -19,20 +19,35 @@ LINKTYPE_ETHERNET = 1
 LINKTYPE_RAW = 101
 
 
-def client_hello(server_name: str) -> bytes:
-    """A TLS record holding a ClientHello whose only extension is server_name."""
+def client_hello(server_name: str, key_share: int = 0, record_size: int | None = None) -> bytes:
+    """TLS records holding a ClientHello whose last extension is server_name.
+
+    `key_share` puts a key_share extension (RFC 8446 §4.2.8) with that many bytes of
+    key before it: X25519MLKEM768's is 1,216 bytes, and with it a ClientHello no
+    longer fits one TCP segment on a 1,500-byte MTU. `record_size` splits the
+    handshake message over records of at most that many bytes, as RFC 8446 §5.1
+    allows.
+    """
     name = server_name.encode("ascii")
     entry = b"\x00" + struct.pack(">H", len(name)) + name           # host_name(0), length, name
     sni = struct.pack(">HH", 0, len(entry) + 2) + struct.pack(">H", len(entry)) + entry
+    extensions = sni
+    if key_share:
+        share = struct.pack(">HH", 0x11EC, key_share) + b"\x5a" * key_share  # group, key
+        extensions = struct.pack(">HHH", 51, len(share) + 2, len(share)) + share + sni
     body = (
         b"\x03\x03" + b"\x00" * 32                                    # legacy_version, random
         + b"\x00"                                                     # session id: empty
         + struct.pack(">H", 2) + b"\x13\x01"                          # one cipher suite
         + b"\x01\x00"                                                 # compression: null
-        + struct.pack(">H", len(sni)) + sni
+        + struct.pack(">H", len(extensions)) + extensions
     )
     handshake = b"\x01" + struct.pack(">I", len(body))[1:] + body
-    return b"\x16\x03\x01" + struct.pack(">H", len(handshake)) + handshake
+    size = record_size or len(handshake)
+    return b"".join(
+        b"\x16\x03\x01" + struct.pack(">H", len(part)) + part
+        for part in (handshake[i:i + size] for i in range(0, len(handshake), size))
+    )
 
 
 def http_request(host: str, path: str = "/") -> bytes:
@@ -57,8 +72,8 @@ def dns_response(name: str, address: str, ident: int = 1) -> bytes:
     return struct.pack(">HHHHHH", ident, 0x8180, 1, 1, 0, 0) + question + answer
 
 
-def tcp(sport: int, dport: int, payload: bytes = b"") -> tuple[int, bytes]:
-    return 6, struct.pack(">HHIIBBHHH", sport, dport, 0, 0, 5 << 4, 0x18, 65535, 0, 0) + payload
+def tcp(sport: int, dport: int, payload: bytes = b"", seq: int = 0) -> tuple[int, bytes]:
+    return 6, struct.pack(">HHIIBBHHH", sport, dport, seq, 0, 5 << 4, 0x18, 65535, 0, 0) + payload
 
 
 def udp(sport: int, dport: int, payload: bytes = b"") -> tuple[int, bytes]:

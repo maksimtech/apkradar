@@ -172,6 +172,16 @@ no version in this file has ever matched — 40 is not a month, and
   it, is the domain or `www.` and the domain. A URL whose host cannot be read
   (`https://example.com:]`) no longer stops the search either: its error left `mentions_of`, and the
   policy page further on was never reached.
+- **A ClientHello longer than one TCP segment keeps its server name (#163).** The name was read
+  from each segment on its own. Cut inside the name, it came out as a prefix: `ads.stra` for
+  `ads.straddle.example`, a host that does not exist, reported as contacted. Cut before the
+  extension, there was no name, and the flow was named by DNS or by its address. The X25519MLKEM768
+  key share makes 67 of the 172 ClientHellos in six real captures longer than 1,460 bytes.
+  PCAPdroid's MTU near 10,000 hid it. Cut at the MSS of a 1,500-byte MTU, as tcpdump on an emulator
+  writes them, 27 names were lost and 2 truncated. The client's segments are now put back in order
+  by sequence number, at most 64 KiB of them, and the name is read only from the whole handshake
+  message, over several TLS records if need be. A message cut short gives no name, never a prefix.
+  The same 172, cut at MSS 1460, 1448, 1380 and 1240, all keep their names.
 
 ### Security
 

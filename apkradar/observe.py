@@ -182,26 +182,118 @@ def _dns(msg: bytes) -> tuple[list[str], list[str]]:
     return asked, addresses
 
 
-def _server_name(payload: bytes) -> str | None:
-    """The server_name of a TLS ClientHello, or None."""
-    try:
-        if payload[0] != 0x16 or payload[5] != 0x01:
-            return None
-        p = 9 + 2 + 32
-        p += 1 + payload[p]
-        p += 2 + struct.unpack(">H", payload[p:p + 2])[0]
-        p += 1 + payload[p]
-        end = p + 2 + struct.unpack(">H", payload[p:p + 2])[0]
-        p += 2
-        while p + 4 <= end:
-            ext_type, ext_len = struct.unpack(">HH", payload[p:p + 4])
-            if ext_type == 0:
-                length = struct.unpack(">H", payload[p + 7:p + 9])[0]
-                return payload[p + 9:p + 9 + length].decode("ascii", "replace").lower()
-            p += 4 + ext_len
-    except (IndexError, struct.error):
+# What the client sends before its ClientHello is complete is read up to this
+# many bytes. The longest recorded one is 1,841 bytes; TLS allows a handshake
+# message of 16 MiB, which nothing has a reason to send first.
+_HELLO_LIMIT = 64 * 1024
+
+
+def _handshake(stream: bytes) -> bytes | None:
+    """The handshake bytes of the TLS records `stream` starts with, None if it does
+    not start with one. A record may be cut short: what arrived of it is returned."""
+    if not stream or stream[0] != 0x16:
         return None
+    out = bytearray()
+    p = 0
+    while p + 5 <= len(stream) and stream[p] == 0x16:
+        length = int.from_bytes(stream[p + 3:p + 5], "big")
+        out += stream[p + 5:p + 5 + length]
+        p += 5 + length
+    return bytes(out)
+
+
+def _server_name(stream: bytes) -> tuple[bool, str | None]:
+    """(whether the answer is final, the server_name of the TLS ClientHello
+    `stream` starts with).
+
+    `stream` is what the client sent, in order, from its first byte. The message
+    may span several records (RFC 8446 §5.1) and TCP cuts it anywhere, so the
+    name is read only once the whole message is there: `(False, None)` until
+    then, never a prefix of the name. `(True, None)` when there is no
+    ClientHello, or no name in it.
+    """
+    handshake = _handshake(stream)
+    if handshake is None:
+        return True, None
+    if len(handshake) < 4:
+        return False, None
+    if handshake[0] != 0x01:
+        return True, None
+    length = int.from_bytes(handshake[1:4], "big")
+    if length > _HELLO_LIMIT:
+        return True, None
+    if len(handshake) < 4 + length:
+        return False, None
+    return True, _name_in(handshake[4:4 + length])
+
+
+def _name_in(hello: bytes) -> str | None:
+    """The host_name of a ClientHello body (RFC 8446 §4.1.2, RFC 6066 §3), or None.
+    Every length is checked against what holds it: a field that runs past its end
+    is a malformed message, not a shorter name."""
+    p = 2 + 32
+    if p + 1 > len(hello):
+        return None
+    p += 1 + hello[p]                                            # session id
+    if p + 2 > len(hello):
+        return None
+    p += 2 + int.from_bytes(hello[p:p + 2], "big")               # cipher suites
+    if p + 1 > len(hello):
+        return None
+    p += 1 + hello[p]                                            # compression methods
+    if p + 2 > len(hello):
+        return None
+    end = p + 2 + int.from_bytes(hello[p:p + 2], "big")          # extensions
+    if end > len(hello):
+        return None
+    p += 2
+    while p + 4 <= end:
+        ext_type, ext_len = struct.unpack(">HH", hello[p:p + 4])
+        body = hello[p + 4:p + 4 + ext_len]
+        if p + 4 + ext_len > end:
+            return None
+        if ext_type == 0:
+            q, names_end = 2, 2 + int.from_bytes(body[:2], "big")
+            while q + 3 <= min(names_end, len(body)):
+                kind, size = body[q], int.from_bytes(body[q + 1:q + 3], "big")
+                if q + 3 + size > len(body):
+                    return None
+                if kind == 0:
+                    return body[q + 3:q + 3 + size].decode("ascii", "replace").lower()
+                q += 3 + size
+            return None
+        p += 4 + ext_len
     return None
+
+
+class _ClientStream:
+    """The bytes a client sent on one connection, put in order by sequence number,
+    kept until its ClientHello can be read (`_server_name`)."""
+
+    def __init__(self) -> None:
+        self.isn: int | None = None
+        self.pieces: dict[int, bytes] = {}
+
+    def add(self, seq: int, payload: bytes) -> bytes:
+        """Take one segment; return the bytes from the start with no gap in them.
+
+        The stream starts at the lowest sequence number seen: a segment that
+        arrives after the one that followed it moves the start back."""
+        if self.isn is None:
+            self.isn = seq
+        back = (self.isn - seq) % 2**32
+        if 0 < back <= _HELLO_LIMIT:
+            self.pieces = {offset + back: piece for offset, piece in self.pieces.items()}
+            self.isn = seq
+        offset = (seq - self.isn) % 2**32
+        if offset <= _HELLO_LIMIT and len(payload) > len(self.pieces.get(offset, b"")):
+            self.pieces[offset] = payload
+        stream = bytearray()
+        for offset in sorted(self.pieces):
+            if offset > len(stream):
+                break
+            stream += self.pieces[offset][len(stream) - offset:]
+        return bytes(stream)
 
 
 _HTTP_METHODS = (b"GET ", b"POST ", b"HEAD ", b"PUT ", b"DELETE ", b"OPTIONS ", b"PATCH ")
@@ -224,6 +316,9 @@ class _Connection:
     bytes: int = 0
     tls: str | None = None
     http: str | None = None
+    # The client's stream while its ClientHello is incomplete; None once it was
+    # read, or there was none to read.
+    hello: _ClientStream | None = field(default_factory=_ClientStream)
 
 
 def _name_at(answers: list[tuple[float, str]], when: float) -> str:
@@ -282,8 +377,20 @@ def read_capture(path: str | Path) -> Capture:
         conn = connections.setdefault((server, port, proto, client), _Connection(first=ts - start))
         conn.bytes += len(frame)
         if proto == 6 and payload:
-            conn.tls = conn.tls or _server_name(payload)
             conn.http = conn.http or _http_host(payload)
+            # The ClientHello is read from what the client sent, in order, and
+            # only once it is whole: it may be longer than one segment.
+            if conn.hello is not None and src != server:
+                seq = struct.unpack(">I", body[4:8])[0]
+                stream = conn.hello.add(seq, payload)
+                done, sni = _server_name(stream)
+                # A stream that does not start with a TLS record may be one whose
+                # first segment comes later: with no SYN in the capture, the first
+                # segment seen is all there is to start from. It is given up on as
+                # plain HTTP, or once it is as long as a ClientHello may be.
+                if done and (sni is not None or stream.startswith(b"\x16") or conn.http
+                             or len(stream) >= _HELLO_LIMIT):
+                    conn.tls, conn.hello = sni, None
 
     if start is None:
         return Capture(hosts=(), dns_names=(), duration=0.0, packets=0)
