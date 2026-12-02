@@ -190,6 +190,33 @@ def test_a_policy_url_with_the_domain_as_userinfo_does_not_corroborate(apk):
     assert found.policy_url is None
 
 
+def test_a_policy_url_with_the_domain_as_user_and_password_does_not_corroborate(apk):
+    """`example.com:x` before `@` is a user name and a password (RFC 3986
+    §3.2.1), and the `:` read as the start of a port: the host of
+    https://example.com:x@attacker.net/privacy is attacker.net (#159)."""
+    found = mentions_of("example.com", apk(b"https://example.com:x@attacker.net/privacy\x00"))
+
+    assert found.policy_url is None
+    assert found.deliberate is False
+
+
+def test_a_policy_url_with_a_port_still_corroborates(apk):
+    found = mentions_of("example.com", apk(b"https://example.com:8443/privacy\x00"))
+
+    assert found.policy_url == "https://example.com:8443/privacy"
+
+
+def test_a_url_whose_host_cannot_be_read_does_not_hide_a_later_policy_url(apk):
+    """urlsplit raises on `https://example.com:]`, and the error left
+    mentions_of: the scanner swallowed it, and the policy page further on was
+    never reached (#159)."""
+    found = mentions_of(
+        "example.com", apk(b"https://example.com:]\x00https://example.com/privacy\x00")
+    )
+
+    assert found.policy_url == "https://example.com/privacy"
+
+
 def test_one_bare_mention_is_not_deliberate(apk):
     """A single appearance with no policy page is a coincidence until proven
     otherwise — a string in a resource, a comment, a changelog."""

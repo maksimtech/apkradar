@@ -149,6 +149,14 @@ no version in this file has ever matched — 40 is not a month, and
   was resolved before the capture. Re-read this way, the captures of 2026-10-15 never contacted
   `www.googletagservices.com`: "five of eight hosts carried nowhere in the DEX", below, was four of
   seven.
+- **A URL with the publisher's domain as `user:password` is not its privacy page (#159).**
+  `https://example.com:x@attacker.net/privacy` corroborated example.com: the `:` after the domain
+  passed for a port, and the host of that URL is attacker.net, with `example.com:x` as user name
+  and password (RFC 3986 §3.2.1). The policy URL made the Play domain verified, and the letter's
+  art. 32 statements with it. A policy URL now counts only when its host, read as a client reads
+  it, is the domain or `www.` and the domain. A URL whose host cannot be read
+  (`https://example.com:]`) no longer stops the search either: its error left `mentions_of`, and the
+  policy page further on was never reached.
 
 ### Security
 
