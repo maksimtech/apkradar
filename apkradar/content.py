@@ -106,7 +106,8 @@ def mentions_of(domain: str, apk_path: str | Path) -> Mention:
     except OSError:
         return Mention(readable=False)
 
-    host = re.escape(domain.strip().lower())
+    name = domain.strip().lower()
+    host = re.escape(name)
     text = data.decode("latin-1").lower()
 
     occurrences = re.findall(f"{_NOT_A_LABEL_CHAR_BEFORE}{_WWW}{host}{_NOT_A_LABEL_CHAR}", text)
@@ -116,11 +117,27 @@ def mentions_of(domain: str, apk_path: str | Path) -> Mention:
         f"https?://{_WWW}{host}{_URL_HOST_END}{_URL_TAIL}", text
     ):
         url = match.group()
-        if _is_policy_page(url):
+        if _host_of(url) in (name, f"www.{name}") and _is_policy_page(url):
             policy = _as_written(data, match.start(), len(url))
             break
 
     return Mention(count=len(occurrences), policy_url=policy)
+
+
+def _host_of(url: str) -> str | None:
+    """The host the URL names, as a client reads it, or None when it cannot be read.
+
+    The pattern finds the domain right after `https://`, and that is not
+    enough: in `https://example.com:x@attacker.net/privacy` it is a user name
+    and a password (RFC 3986 §3.2.1), and the `:` passed for a port (#159).
+    urlsplit raises on some strings (`https://example.com:]`), which is an
+    answer too: a URL nobody can open is no one's policy page, and the next
+    one is still read.
+    """
+    try:
+        return urlsplit(url).hostname
+    except ValueError:
+        return None
 
 
 def _is_policy_page(url: str) -> bool:
