@@ -411,19 +411,27 @@ def _parse_eli_article(article: _Element, number: str) -> dict[str, str]:
 
 
 _UPDATE_PAIR = re.compile(r"\(\((.*?)\)\)", re.DOTALL)
+# The halves of a pair split across elements: an inserted paragraph opens
+# with (( in its number, "((2-bis.", and closes with )) after its last
+# sentence, in the text. No provision opens with ((, and none closes a
+# sentence with ))
+_OPENING_HALF = re.compile(r"^\s*\(\(")
+_CLOSING_HALF = re.compile(r"(?<=[.;:])\s*\)\)\s*$")
 
 
 def _without_update_marks(text: str) -> str:
     """Normattiva's (( and )) that no insertion element carried: not part of the law.
 
-    Only as a pair, opened and then closed, and a marker inside one goes
-    whole. A `))` on its own closes a nested reference, "lettera b))", and
-    replacing every one of them took the law's brackets too.
+    As a pair, opened and then closed, and a marker inside one goes whole;
+    or as half of a pair, at the very start, or at the very end after a
+    sentence. A `))` anywhere else closes a nested reference, "lettera b))",
+    and replacing every one of them took the law's brackets too.
     """
     def unwrap(pair: re.Match) -> str:
         return " " if _NORMATTIVA_MARK.fullmatch(pair.group()) else f" {pair.group(1)} "
 
-    return normalize_text(_UPDATE_PAIR.sub(unwrap, text))
+    text = _UPDATE_PAIR.sub(unwrap, text)
+    return normalize_text(_CLOSING_HALF.sub("", _OPENING_HALF.sub(" ", text)))
 
 
 def _parse_normattiva_article(root: _Element, number: str) -> dict[str, str]:

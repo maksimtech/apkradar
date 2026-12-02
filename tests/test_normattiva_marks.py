@@ -93,6 +93,28 @@ def test_a_bracket_pair_outside_an_insertion_is_still_removed():
     assert texts["20(1)"] == PARAGRAPH_1
 
 
+def test_an_inserted_paragraph_split_across_elements_is_read_and_cited():
+    """Without the element, an inserted paragraph opens with `((` in its
+    number and closes with `))` after its last sentence: the two halves of a
+    pair in different elements. Derived: paragraph 2 renumbered 2-bis."""
+    html = page("normattiva_cdc_art20.html")
+    assert html.count('comma-num-akn">2. <') == html.count("gruppo di consumatori.") == 1
+    html = html.replace('comma-num-akn">2. <', 'comma-num-akn">((2-bis. <')
+    html = html.replace("gruppo di consumatori.", "gruppo di consumatori.))")
+
+    texts = parse_articles(html, ("20",))
+
+    assert texts["20(2-bis)"].startswith("2-bis. Una pratica commerciale")
+    assert texts["20(2-bis)"].endswith("gruppo di consumatori.")
+
+
+def test_the_law_s_double_bracket_at_the_end_of_a_text_is_kept():
+    """Only after a sentence is a closing `))` Normattiva's."""
+    assert article_20_with("Le pratiche di cui alla lettera b))")["20(1)"] == (
+        "1. Le pratiche di cui alla lettera b))"
+    )
+
+
 # ─── the cache ───────────────────────────────────────────────────────────────
 
 def test_a_provision_carries_the_normalisation_it_was_hashed_with():
