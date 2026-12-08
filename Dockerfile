@@ -37,10 +37,21 @@ WORKDIR /app
 ARG APKRADAR_SOURCE=local
 ARG APKRADAR_VERSION=
 
-COPY pyproject.toml README.md LICENSE /app/build/
+COPY pyproject.toml uv.lock README.md LICENSE /app/build/
 COPY apkradar/ /app/build/apkradar/
 
-# `--only-binary :all:` on both branches, so nothing is ever compiled while building
+# The dependencies are uv.lock's, on both branches: `uv export` writes them with
+# their hashes, pip installs that list with `--require-hashes`, and apkradar goes in
+# after them with `--no-deps`. The ranges in pyproject.toml used to be resolved here
+# on the day of the build, and the image of 2026.50 took google-play-scraper 1.4.0,
+# released the day before, while the lock held 1.2.7 under the 14-day rule.
+# `pip check` stops the build if the lock does not satisfy the apkradar installed:
+# to rebuild an old release from PyPI, build from its tag, whose lock goes with it.
+#
+# uv comes from its own image, pinned to a release and its digest, as a bind mount:
+# it runs for the export and is in no layer of this image.
+#
+# `--only-binary :all:` on every install, so nothing is ever compiled while building
 # this image. It is built for amd64 and arm64, and a dependency without an aarch64
 # wheel would be compiled under QEMU — tens of minutes or an out-of-memory, in a
 # release, the first time some dependency stops shipping one. The local branch has to
@@ -49,13 +60,17 @@ COPY apkradar/ /app/build/apkradar/
 #
 # pip goes once apkradar is in, in the same layer: nothing in the image runs it
 # again, and Trivy reports the packages it vendors (tests/test_docker_pip.py).
-RUN case "${APKRADAR_SOURCE}" in \
+RUN --mount=from=ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d,source=/uv,target=/usr/local/bin/uv \
+    uv export --frozen --no-dev --no-emit-project --no-header --format requirements.txt --project /app/build -o /app/build/requirements.txt && \
+    pip install --no-cache-dir --root-user-action=ignore --only-binary :all: --require-hashes -r /app/build/requirements.txt && \
+    case "${APKRADAR_SOURCE}" in \
         local) pip wheel --no-deps --no-cache-dir --wheel-dir /app/wheel /app/build && \
-               pip install --no-cache-dir --root-user-action=ignore --only-binary :all: /app/wheel/*.whl ;; \
+               pip install --no-cache-dir --root-user-action=ignore --only-binary :all: --no-deps /app/wheel/*.whl ;; \
         pypi) test -n "${APKRADAR_VERSION}" || { echo "APKRADAR_VERSION is required with APKRADAR_SOURCE=pypi" >&2; exit 1; } && \
-              pip install --no-cache-dir --root-user-action=ignore --only-binary :all: "apkradar==${APKRADAR_VERSION}" ;; \
+              pip install --no-cache-dir --root-user-action=ignore --only-binary :all: --no-deps "apkradar==${APKRADAR_VERSION}" ;; \
         *) echo "APKRADAR_SOURCE must be 'local' or 'pypi'" >&2; exit 1 ;; \
     esac && \
+    pip check && \
     rm -rf /app/build /app/wheel && \
     pip uninstall -y --root-user-action=ignore pip
 

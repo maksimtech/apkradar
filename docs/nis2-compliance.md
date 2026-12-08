@@ -17,6 +17,10 @@ che il fornitore è in grado di dare, non un attestato di conformità.
 
 - Dipendenze dichiarate in `pyproject.toml`; risoluzione completa in `uv.lock`. La CI
   (workflow Quality) fallisce se `uv.lock` non corrisponde più a `pyproject.toml`.
+  L'immagine Docker installa le versioni di `uv.lock` con i loro hash
+  (`pip install --require-hashes`), senza risolvere di nuovo gli intervalli di
+  `pyproject.toml`, e la costruzione si ferma se il lock non soddisfa APKRadar
+  (`pip check`); lo controlla `tests/test_docker_contract.py`.
   Fra le dipendenze ci sono MailRadar e CookieRadar, due strumenti dello stesso
   fornitore che APKRadar usa per l'analisi completa (punto 3).
 - Ogni release su GitHub porta in allegato due SBOM in formato CycloneDX 1.5:
@@ -252,7 +256,8 @@ notifica ai clienti, procedura di rollback. In sintesi:
 - gli avvisi Dependabot sono attivi sul repository (impostazioni lette il 2026-10-11)
   e Renovate (`.github/renovate.json`, dal 2026-11-18) li trasforma subito in
   aggiornamenti di sicurezza. Ogni giovedì chiede inoltre gli aggiornamenti delle
-  dipendenze Python, di `uv.lock` e delle GitHub Actions, presi almeno 14 giorni dopo
+  dipendenze Python, di `uv.lock`, delle GitHub Actions e dell'immagine di uv con cui
+  si costruisce l'immagine Docker, presi almeno 14 giorni dopo
   l'uscita; i limiti inferiori in `pyproject.toml` si alzano a mano, quando il codice
   ne ha bisogno.
 
