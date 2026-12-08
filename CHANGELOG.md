@@ -12,6 +12,8 @@ no version in this file has ever matched — 40 is not a month, and
 
 ## [Unreleased]
 
+## [2026.50] - 2026-12-08
+
 ### Changed
 
 - **The Pythons apkradar promises follow Python's own release cycle, read as data (#129).** The
@@ -1968,7 +1970,8 @@ No functional changes (extractor and utils edge case tests).
   Debian Trixie.
 - `.github` and `Dockerfile` excluded from SonarCloud analysis.
 
-[Unreleased]: https://github.com/maksimtech/apkradar/compare/v2026.49...HEAD
+[Unreleased]: https://github.com/maksimtech/apkradar/compare/v2026.50...HEAD
+[2026.50]: https://github.com/maksimtech/apkradar/compare/v2026.49...v2026.50
 [2026.49]: https://github.com/maksimtech/apkradar/compare/v2026.48.1...v2026.49
 [2026.48.1]: https://github.com/maksimtech/apkradar/compare/v2026.48...v2026.48.1
 [2026.48]: https://github.com/maksimtech/apkradar/compare/v2026.47...v2026.48
