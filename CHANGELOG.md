@@ -42,6 +42,14 @@ no version in this file has ever matched — 40 is not a month, and
   read it three times since 2026-12-08T12:24:36Z with no finding, and closed its OpenSSL alerts;
   Trivy closed CVE-2026-124709 and CVE-2026-107494 at 2026-12-07T11:50:39Z and has not reported
   them since. The gate run on the alerts of 2026-12-08 is clean without them.
+- **The zlib entry is deleted: Debian fixed it in trixie.** CVE-2026-85091 (`gz_write()` after a
+  failed `write()`) was accepted on 2026-09-29 as open in every Debian suite, with review on
+  2026-12-31. DSA-6613-1 (2026-11-07) fixed it in trixie at 1:1.3.dfsg+really1.3.1-1+deb13u1, which
+  the image published for 2026.50 carries on amd64 and arm64 (measured with `dpkg` in the pulled
+  image); Docker Scout closed its alert on 2026-11-09. The gate did not list the entry as unused
+  because Docker Scout has no open alert at all, and an empty scanner is not read as a clean one.
+  The perl and sqlite entries beside it stay: Debian still lists both as vulnerable in trixie
+  (no-dsa), and Trivy still reports sqlite and CVE-2026-9538 in perl.
 
 ## [2026.50] - 2026-12-08
 
