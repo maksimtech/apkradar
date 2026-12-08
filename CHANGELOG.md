@@ -206,6 +206,16 @@ no version in this file has ever matched — 40 is not a month, and
   by sequence number, at most 64 KiB of them, and the name is read only from the whole handshake
   message, over several TLS records if need be. A message cut short gives no name, never a prefix.
   The same 172, cut at MSS 1460, 1448, 1380 and 1240, all keep their names.
+- **google-play-scraper 1.3.0 no longer switches TLS verification off, and the tests follow it.**
+  Up to 1.2.7 its request module ran `ssl._create_default_https_context =
+  ssl._create_unverified_context` on import, which `_import_play_scraper` undoes; 1.3.0 and 1.4.0,
+  both released on 2026-12-07, dropped the line. Two tests took it for granted: the one that
+  measures the import alone against a local TLS server, and the one holding the NIS2 paragraph.
+  The CI installs without the lock, took 1.4.0 and turned both red on every Python, while the lock
+  keeps 1.2.7 until 1.4.0 is 14 days old. The tests now read the installed version's source, expect
+  the behaviour it implies, and check that the line went with 1.3.0; apkradar keeps verification
+  on with either version, and the guard stays while `pyproject.toml` admits 1.2.7.
+  `docs/nis2-compliance.md` says which versions do it.
 
 ### Security
 
