@@ -21,6 +21,7 @@ import ast
 import importlib.metadata
 import importlib.util
 import inspect
+import ipaddress
 import re
 from pathlib import Path
 
@@ -75,8 +76,20 @@ def _docstring_nodes(tree: ast.AST) -> set[int]:
     return found
 
 
+def _is_address(value: str) -> bool:
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return True
+
+
 def _hosts_in(path: Path) -> set[str]:
-    """Fixed hosts in the string constants of one module, docstrings and links left out."""
+    """Fixed hosts in the string constants of one module, docstrings and links left out.
+
+    A constant that is a bare IP address counts too: mailradar 2026.49 asks the
+    public resolver "1.1.1.1" by address, with no URL around it.
+    """
     tree = ast.parse(path.read_text(encoding="utf-8"))
     skip = _docstring_nodes(tree)
     found: set[str] = set()
@@ -86,6 +99,8 @@ def _hosts_in(path: Path) -> set[str]:
         if id(node) in skip or USER_AGENT_LINK.search(node.value) or PRINTED_LINK.search(node.value):
             continue
         found.update(host.lower().rstrip(".") for host in URL_HOST.findall(node.value))
+        if _is_address(node.value.strip()):
+            found.add(node.value.strip())
     return found
 
 
@@ -231,6 +246,73 @@ def test_every_host_reached_through_a_dependency_is_declared_and_no_other(doc):
     )
     for entry in ("`mailradar.checker.analyze_domain`", "`cookieradar.scanner.scan`", "`google_play_scraper.app`"):
         assert entry in doc
+
+
+def test_a_fixed_address_counts_as_a_host(tmp_path):
+    """A resolver asked by address is a third party like a host asked by name.
+    An address quoted in a docstring is not."""
+    module = tmp_path / "resolver.py"
+    module.write_text(
+        '"""9.9.9.9"""\nPUBLIC = "1.1.1.1"\nLOOPBACK_V6 = "::1"\nVERSION = "2026.49"\n',
+        encoding="utf-8",
+    )
+    assert _hosts_in(module) == {"1.1.1.1", "::1"}
+
+
+# DNS record types the document names by what they carry rather than by type:
+# A and AAAA are "does the domain, or a host MailRadar could not connect to,
+# exist", TXT carries DMARC, SPF, DKIM, BIMI, MTA-STS and TLS-RPT. Any other
+# type a library asks for is a query the document has to name.
+DNS_TYPES_NAMED_BY_PURPOSE = {"A", "AAAA", "TXT"}
+
+
+def _dns_types_in(path: Path) -> set[str]:
+    """The record types passed to `resolve(name, rdtype)` in one module.
+
+    A literal is read as is; a name is read from the `for` loop over a tuple of
+    literals that binds it. Anything else fails: a type this cannot read is a
+    query the document might be missing.
+    """
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    loops: dict[str, set[str]] = {}
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.For)
+            and isinstance(node.target, ast.Name)
+            and isinstance(node.iter, ast.Tuple)
+            and all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in node.iter.elts)
+        ):
+            loops.setdefault(node.target.id, set()).update(e.value for e in node.iter.elts)
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if not (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "resolve"
+            and len(node.args) >= 2
+        ):
+            continue
+        rdtype = node.args[1]
+        if isinstance(rdtype, ast.Constant) and isinstance(rdtype.value, str):
+            found.add(rdtype.value)
+        elif isinstance(rdtype, ast.Name) and rdtype.id in loops:
+            found.update(loops[rdtype.id])
+        else:
+            raise AssertionError(f"{path.name}:{node.lineno}: cannot read the record type of {ast.unparse(node)}")
+    return found
+
+
+def test_every_dns_record_type_mailradar_asks_is_named(doc):
+    """Read from the installed MailRadar, as the hosts are: 2026.49 added MX and
+    the TLSA record of each MX (#88), and the next type it adds turns this red."""
+    base = _package_dir("mailradar")
+    types: set[str] = set()
+    for name in DEPENDENCY_MODULES["mailradar"] or ():
+        types |= _dns_types_in(base / name)
+    assert {"A", "TXT"} <= types, f"the rule found only {sorted(types)}: it is not looking at the right code"
+    text = prose(doc)
+    missing = sorted(t for t in types - DNS_TYPES_NAMED_BY_PURPOSE if not re.search(rf"\b{t}\b", text))
+    assert not missing, f"docs/nis2-compliance.md does not name the DNS queries of type {missing}"
 
 
 def test_the_sdk_domains_full_analyses_are_listed_whole(doc):

@@ -119,6 +119,7 @@ normative), non vengono raggiunti da APKRadar.
 | `play.google.com` | `google_play_scraper.app` | `search` con un nome di pacchetto; `audit --full` e `send` senza `--offline` | il nome del pacchetto, la lingua e il paese dello store: quelli di `--lang` e `--country` con `search`, `en` e `us` negli altri casi |
 | `keys.openpgp.org` | `mailradar.checker.analyze_domain` | ogni volta che MailRadar analizza un dominio | fino a cinque indirizzi di ruolo del dominio, nell'ordine security@, dpo@, admin@, postmaster@, privacy@; la ricerca si ferma alla prima chiave trovata |
 | `keyserver.ubuntu.com` | come sopra | come sopra | gli stessi indirizzi |
+| `1.1.1.1` | `mailradar.checker.analyze_domain` | da MailRadar 2026.49, solo se tutti i resolver del sistema hanno un indirizzo privato o locale (un router di casa, `127.0.0.53` di Ubuntu) e il dominio non mostra né DMARC né SPF né DKIM | il nome del dominio, in due query DNS di tipo TXT, `<dominio>` e `_dmarc.<dominio>`: è il resolver pubblico di Cloudflare, interrogato direttamente per distinguere record davvero assenti da una vista DNS interna che non li ha |
 <!-- hosts-deps:end -->
 
 La libreria google-play-scraper, fino alla 1.2.7, quando viene importata disattiva la
@@ -167,7 +168,10 @@ Su ciascun dominio analizzato APKRadar esegue:
 - MailRadar: prima una query DNS di tipo A (`mailradar.checker.domain_exists`) per
   sapere se il dominio esiste, e un dominio che non esiste non viene analizzato; poi
   (`mailradar.checker.analyze_domain`) interrogazioni DNS attraverso il
-  resolver del sistema (DMARC, SPF, DKIM, BIMI, MTA-STS, TLS-RPT); se il dominio
+  resolver del sistema (DMARC, SPF, DKIM, BIMI, MTA-STS, TLS-RPT, MX e, per ogni
+  MX, il record TLSA di `_25._tcp.<mx>`, chiesto con il flag AD per sapere se la
+  risposta è validata con DNSSEC); nei casi indicati nella tabella precedente, due
+  query TXT al resolver pubblico `1.1.1.1`; se il dominio
   pubblica un record MTA-STS, `https://mta-sts.<dominio>/.well-known/mta-sts.txt`; se
   il record BIMI indica un'immagine a un indirizzo https pubblico, quell'immagine, su
   qualunque host; i due keyserver della tabella precedente;
