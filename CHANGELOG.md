@@ -122,6 +122,19 @@ no version in this file has ever matched — 40 is not a month, and
   because the action searched for coverage.xml itself); it is `files:` now
   (`tests/test_codecov_upload.py`). Same as maksimtech/mailradar#135 and the others.
 
+- **MailRadar and CookieRadar 2026.49, and what MailRadar now asks the network (#88).**
+  MailRadar's `analyze_domain` now looks up the domain's MX records and, for each MX, the TLSA
+  record at `_25._tcp.<mx>` with the AD flag (DANE), through the system resolver. When every system
+  resolver is on a private or local address and the domain shows no DMARC, SPF or DKIM, it also
+  asks Cloudflare's public resolver, `1.1.1.1`, for the TXT records of the domain and of
+  `_dmarc.<domain>`, to tell records that are really missing from an internal DNS view without them:
+  the domain's name then reaches Cloudflare. `docs/nis2-compliance.md` declares both.
+  `tests/test_nis2_evidence.py` read only host names in URLs, so the address passed it; it now
+  reads a bare IP address as a host, and every DNS record type MailRadar asks for, from the
+  installed library: the next one turns the document red. CookieRadar 2026.49 brings its own fixes
+  to `--full` (consent banners inside iframes, more refusals and acceptances recognised, a bot
+  challenge in any of the three visits an ERROR) and contacts no new host.
+
 ### Fixed
 
 - **A nested Normattiva point no longer overwrites the point that holds it (#169).** Every
@@ -238,7 +251,7 @@ no version in this file has ever matched — 40 is not a month, and
   2026-11-23 against openssl 3.5.9-1~deb13u1 in the image. The fix for CVE-2026-84784 was
   incomplete, and a malicious QUIC peer can still exhaust the QUIC stack's memory with retransmitted
   NEW_CONNECTION_ID frames. OpenSSL's advisory of 2026-11-24 rates it Low and names 3.5.10 as the
-  fix, scheduled for 2026-12-01; until then no release contains it, and Debian has no fixed package.
+  fix, released on 2026-12-01 and shipped by Debian in DSA-6682-1 on 2026-12-04 (see below).
   It is not reachable here, as checked in the image built from main on 2026-11-24 (`ldd` on every
   ELF file): the image's libssl is loaded only by Python's `_ssl`, apt and the `openssl` binary;
   Python's ssl exposes no QUIC; there is no curl and no QUIC or HTTP/3 library, and httpx has no
@@ -246,21 +259,20 @@ no version in this file has ever matched — 40 is not a month, and
   with the other OpenSSL entries (#134).
 - **The OpenSSL entries for CVE-2026-84786 (DANE) and CVE-2026-121482 (CRL distribution points) now
   state OpenSSL's advisory of 2026-11-24.** They said there was no advisory yet. `secadv/20261124.txt`
-  rates both Low and names 3.5.10 as the fix, scheduled for 2026-12-01; Debian still has no fixed
-  package, so the entries stay, with the facts of that day. The 84786 entry is wrapped again, since
+  rates both Low and names 3.5.10 as the fix, released on 2026-12-01 and shipped by Debian in
+  DSA-6682-1 on 2026-12-04 (see below). The 84786 entry is wrapped again, since
   its lines had been joined into one.
 - **CVE-2026-124709 (OpenSSL, QUIC) stays accepted now that Trivy reports it too.** Debian moved trixie
   to openssl 3.5.9-1~deb13u1, which a fresh build installs, and on 2026-11-21 Trivy reported the issue
   against it; the entry was written for Docker Scout alone and Security Posture failed. 3.5.9 does not
-  fix it (fixed upstream in 3.5.10; Debian has no fixed trixie package), and it is still not reachable:
+  fix it (it is fixed in 3.5.10), and it is still not reachable:
   Python's ssl exposes no QUIC. The entry now holds for any scanner. Review by 2026-12-15 with the
   other OpenSSL entries.
 
 - **CVE-2026-84786 (OpenSSL, DANE) is accepted until Debian ships a fix.** Docker Scout started
   reporting it on 2026-11-20 against the base image's openssl 3.5.7-1~deb13u3, and Security Posture
   failed. A DANE-enabled TLS client may dereference a NULL pointer on unusual certificate and TLSA
-  records; there is no OpenSSL advisory yet, the fix is openssl/openssl#33634, and Debian has no fixed
-  trixie package. It is not reachable here: Python's ssl exposes no DANE and apkradar reads no TLSA
+  records; the fix is openssl/openssl#33634, in 3.5.10. It is not reachable here: Python's ssl exposes no DANE and apkradar reads no TLSA
   record. Review by 2026-12-15 with the other OpenSSL entries (#115, #116).
 
 - **Two glibc issues Debian has already fixed are accepted for Docker Scout until this release is
@@ -269,13 +281,22 @@ no version in this file has ever matched — 40 is not a month, and
   for 2026.49. Debian fixed both for trixie in 2.41-12+deb13u5, which the image built from this source
   has (`apt-get upgrade`), and Trivy, which reads that image, does not report them. Neither is reached:
   nothing formats money, and nothing prints a DNS record. The entries are due for review by 2026-12-08 and
-  fail the build as unused once the new image is out (#121).
+  are deleted once the new image is out (#121).
 
 - **CVE-2026-121482 (OpenSSL, CRL distribution points) is accepted until Debian ships a fix.** Docker
   Scout reported it on 2026-11-21: a certificate with very many CRL distribution points, verified with
-  CRL checking enabled, costs CPU time quadratic in their number (openssl/openssl#33546; no advisory
-  yet, no fixed Debian package). It is not reachable here: Python's ssl enables no CRL checking and
+  CRL checking enabled, costs CPU time quadratic in their number (openssl/openssl#33546, fixed in
+  3.5.10). It is not reachable here: Python's ssl enables no CRL checking and
   apkradar sets none. Review by 2026-12-15 with the other OpenSSL entries (#124).
+
+- **The OpenSSL entries record Debian's fix (DSA-6682-1).** OpenSSL released 3.5.10 on 2026-12-01,
+  and Debian shipped it to trixie-security on 2026-12-04 (3.5.10-1~deb13u1), fixing every OpenSSL
+  issue accepted here. The nine entries still said Debian had no fixed package, and that the entry
+  would fail the build as unused once it arrived; an entry whose alert is closed is listed as not
+  reported any more, which does not fail. They now state the fix, that the image published for
+  2026.49 (built on 2026-11-18, openssl 3.5.7-1~deb13u3) predates it, and that they hold only until
+  the scanners have read this release's image; they are deleted once that holds. Review by
+  2026-12-15, unchanged.
 
 ## [2026.49] - 2026-11-18
 
