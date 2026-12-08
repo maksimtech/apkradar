@@ -89,7 +89,9 @@ def _import_play_scraper() -> tuple[Any, type[Exception]]:
     included, so the developer website taken as the publisher's domain could be
     rewritten by anyone on the path. The default is put back as soon as the import
     returns; the module is imported once per process, so nothing runs it again.
-    tests/test_play_scraper_tls.py checks it against a real TLS server.
+    1.3.0 (2026-12-07) dropped the line; this stays while pyproject.toml admits
+    1.2.7. tests/test_play_scraper_tls.py checks it against a real TLS server,
+    with whichever version is installed.
     """
     default = ssl._create_default_https_context
     try:

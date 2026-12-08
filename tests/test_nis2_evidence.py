@@ -18,6 +18,7 @@ on; there is no penetration test, so the document says there is none.
 from __future__ import annotations
 
 import ast
+import importlib.metadata
 import importlib.util
 import inspect
 import re
@@ -398,15 +399,18 @@ def test_the_user_agent_claim_is_the_code_s(doc):
 
 
 def test_the_play_library_s_unverified_tls_is_declared(doc):
-    """google-play-scraper turns certificate verification off for urllib when it
-    is imported. Since 2026-10-11 ApkRadar imports it through
-    _import_play_scraper, which puts the default back (tests/test_play_scraper_tls.py
-    proves it on a real TLS server); the paragraph says both. If a release of the
-    library stops doing so, the paragraph goes."""
+    """google-play-scraper up to 1.2.7 turns certificate verification off for urllib
+    when it is imported; 1.3.0 (2026-12-07) dropped the line. Since 2026-10-11
+    ApkRadar imports it through _import_play_scraper, which puts the default back
+    (tests/test_play_scraper_tls.py proves it on a real TLS server); the paragraph
+    says which versions do it and what ApkRadar does, and the installed version
+    agrees with it. The paragraph goes when pyproject.toml no longer admits 1.2.7."""
     line = "ssl._create_default_https_context = ssl._create_unverified_context"
     request = (_package_dir("google_play_scraper") / "utils" / "request.py").read_text(encoding="utf-8")
-    assert line in request
+    version = tuple(int(part) for part in importlib.metadata.version("google-play-scraper").split(".")[:3])
+    assert (line in request) == (version < (1, 3, 0))
     assert f"`{line}`" in doc and "`google_play_scraper/utils/request.py`" in doc
+    assert "fino alla 1.2.7" in prose(doc) and "dalla 1.3.0" in prose(doc)
     search = (PACKAGE / "search_cmd.py").read_text(encoding="utf-8")
     assert "ssl._create_default_https_context = default" in search
     text = prose(doc)

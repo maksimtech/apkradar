@@ -1,7 +1,8 @@
-"""google-play-scraper turns certificate verification off for the whole process.
+"""google-play-scraper up to 1.2.7 turns certificate verification off for the whole process.
 
 google_play_scraper/utils/request.py (1.2.7) runs, when it is imported,
-`ssl._create_default_https_context = ssl._create_unverified_context`. urllib takes
+`ssl._create_default_https_context = ssl._create_unverified_context`; 1.3.0, released
+on 2026-12-07, no longer has that line, and neither does 1.4.0. urllib takes
 that default for every HTTPS request it opens, so from the first Play Store lookup
 on, any certificate was accepted: the Play Store page, whose developer website
 ApkRadar takes as the publisher's domain, could be rewritten by anyone on the path.
@@ -10,7 +11,9 @@ own context and is not affected; nothing else in the process uses urllib.
 
 search_cmd imports the scraper through `_import_play_scraper`, which puts the
 default back as soon as the import returns. The module runs once per process, so
-nothing switches it off again.
+nothing switches it off again. It stays while pyproject.toml admits 1.2.7, and the
+tests below hold it with whichever version is installed: the lock's, or the newest
+one the CI's unlocked install takes.
 
 Each check runs in a fresh interpreter, because the side effect happens once per
 process. The server is a real TLS server on 127.0.0.1 with a certificate made here
@@ -19,9 +22,12 @@ and trusted by nobody: a verifying client refuses it, an unverified one reads it
 
 from __future__ import annotations
 
+import importlib.metadata
+import importlib.util
 import subprocess
 import sys
 import textwrap
+from pathlib import Path
 
 SERVER = textwrap.dedent(
     """
@@ -95,9 +101,30 @@ def test_a_verifying_client_refuses_the_local_server():
     assert _fetch_after("") == "SSLCertVerificationError"
 
 
-def test_the_scraper_alone_turns_verification_off():
-    """The side effect is real, so the next test cannot pass for nothing."""
-    assert _fetch_after("import google_play_scraper") == "reached"
+UNVERIFIED = "ssl._create_default_https_context = ssl._create_unverified_context"
+
+
+def scraper_turns_verification_off() -> bool:
+    """Whether the installed google-play-scraper's request module has the line."""
+    spec = importlib.util.find_spec("google_play_scraper")
+    assert spec and spec.origin, "google-play-scraper is not installed"
+    request = Path(spec.origin).parent / "utils" / "request.py"
+    assert request.is_file(), "google-play-scraper moved its request module: read the new one"
+    return UNVERIFIED in request.read_text(encoding="utf-8")
+
+
+def test_the_line_went_with_1_3_0():
+    """1.2.7 and earlier have it, 1.3.0 and later do not: a release that brings it
+    back, or a 1.2.x without it, turns this red before anything else reads it."""
+    version = tuple(int(part) for part in importlib.metadata.version("google-play-scraper").split(".")[:3])
+    assert scraper_turns_verification_off() == (version < (1, 3, 0))
+
+
+def test_the_scraper_alone_does_what_its_source_says():
+    """Measured, not read: with 1.2.7 the side effect is real, so the next test
+    cannot pass for nothing; with 1.3.0 and later the import leaves verification on."""
+    expected = "reached" if scraper_turns_verification_off() else "SSLCertVerificationError"
+    assert _fetch_after("import google_play_scraper") == expected
 
 
 def test_apkradar_imports_the_scraper_and_keeps_verification_on():
