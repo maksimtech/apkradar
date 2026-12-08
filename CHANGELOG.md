@@ -12,6 +12,20 @@ no version in this file has ever matched — 40 is not a month, and
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Docker image installs the versions in `uv.lock`, with their hashes.** The Dockerfile
+  installed apkradar with `pip install`, which resolved the ranges in `pyproject.toml` on the day
+  of the build: the image published for 2026.50 carries google-play-scraper 1.4.0, released on
+  2026-12-07, while `uv.lock` held 1.2.7 under the 14-day rule, and the image was the one place
+  where the rule did not hold. The build now runs `uv export --frozen --no-dev --no-emit-project`
+  and installs that list with `pip install --require-hashes --only-binary :all:`; apkradar goes in
+  after it with `--no-deps`, and `pip check` stops the build if the lock does not satisfy it. uv
+  0.13.9 comes from its own image, pinned to its digest, as a bind mount: it is in no layer of the
+  image, and Renovate moves it after the same 14 days. Built locally for amd64 and arm64, every
+  one of the 63 dependencies in the image has the version `uv.lock` gives it, and the smoke test
+  passes on both (`tests/test_docker_contract.py`).
+
 ### Security
 
 - **The two glibc entries are deleted: the published image has Debian's fix.** CVE-2026-19499

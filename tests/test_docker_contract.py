@@ -143,3 +143,58 @@ def test_the_base_image_packages_are_still_upgraded_at_build_time():
     (run,) = apt_runs
     assert re.search(r"apt-get\s+update\s*&&\s*apt-get\s+upgrade\s+-y", run), run
     assert "rm -rf /var/lib/apt/lists/*" in run, "the package lists stay in the image otherwise"
+
+
+# uv is in the build for one command, `uv export`, and comes from its own image,
+# pinned to a release and its digest; Renovate moves both, after the 14 days.
+UV_MOUNT = re.compile(
+    r"--mount=from=ghcr\.io/astral-sh/uv:(\d+\.\d+\.\d+)@sha256:[0-9a-f]{64},source=/uv,target=(\S+)"
+)
+
+
+def _install_run() -> str:
+    (run,) = [run for run in _run_instructions() if "pip install" in run]
+    return run
+
+
+def test_the_dependencies_are_the_lock_s_with_their_hashes():
+    """The image took whatever the ranges in pyproject.toml allowed on the day it was
+    built: the one of 2026.50, built on 2026-12-08, carried google-play-scraper 1.4.0,
+    released the day before, while uv.lock held 1.2.7 under the 14-day rule. Now the
+    dependencies are uv.lock's, exported at build time with their hashes, and pip
+    refuses anything else. apkradar itself goes in without its dependencies, and
+    `pip check` says the two agree."""
+    text = dockerfile()
+    copies = [line for line in text.splitlines() if line.startswith("COPY ") and "/app/build/" in line]
+    assert any("uv.lock" in line.split() for line in copies), copies
+
+    run = _install_run()
+    export = re.search(r"uv export ([^&]*)", run)
+    assert export, "nothing exports uv.lock"
+    for flag in ("--frozen", "--no-dev", "--no-emit-project"):
+        assert flag in export.group(1), flag
+    requirements = re.search(r"-o (\S+)", export.group(1))
+    assert requirements, "the export goes to no file"
+
+    installs = re.findall(r"pip install ([^;&]*)", run)
+    from_lock = [i for i in installs if f"-r {requirements.group(1)}" in i]
+    assert len(from_lock) == 1, installs
+    assert "--require-hashes" in from_lock[0] and "--only-binary :all:" in from_lock[0]
+    assert run.index(from_lock[0]) > export.start(), "installed before it is exported"
+    for install in installs:
+        if install is not from_lock[0]:
+            assert "--no-deps" in install, f"pip resolves apkradar's dependencies again: {install}"
+    assert re.search(r"\bpip check\b", run), "nothing checks that the lock satisfies apkradar"
+
+
+def test_uv_comes_pinned_and_does_not_stay():
+    """A bind mount from uv's image, pinned to a release and its digest: the binary
+    runs during that one RUN and is not in any layer. A `COPY --from` or a
+    `pip install uv` would leave it in the image for the scanners and for nobody."""
+    run = _install_run()
+    mount = UV_MOUNT.search(run)
+    assert mount, "uv is not mounted from a pinned image"
+    assert run.startswith("--mount="), "the mount belongs to the RUN that exports"
+    text = dockerfile()
+    assert not re.search(r"COPY\s+--from=\S*uv", text)
+    assert not re.search(r"pip install[^\n]*\buv\b", text)
