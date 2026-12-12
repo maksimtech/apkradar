@@ -12,6 +12,16 @@ no version in this file has ever matched — 40 is not a month, and
 
 ## [Unreleased]
 
+### Added
+
+- **Opt-in tests against real apps, kept outside the repository.** `tests/test_realdata.py`
+  reads the folder named by `APKRADAR_REALDATA`; each subfolder with an `expected.json` holds an
+  app file and the results recorded for it earlier, from an independent run. The test checks the
+  file's SHA-256, then audits it and compares package, version, score, grade, tracker packages,
+  sensitive permissions and extra-EU entities in one record. Without the variable the tests are
+  skipped, as in CI. Real app files and inventories are not committed: they are third-party
+  binaries, and a list of installed apps says something about whoever installed them.
+
 ### Fixed
 
 - **Renovate moves the Scout binary's commit and tag with docker/scout-action, in the same pull
