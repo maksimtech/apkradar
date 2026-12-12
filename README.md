@@ -998,6 +998,12 @@ fixture and test runs with `APKRADAR_HOME` in pytest's temporary folder and the
 law fetcher disabled, and the run fails if anything under the real
 `~/.apkradar` changed while it ran.
 
+`tests/test_realdata.py` checks real app files against results recorded earlier,
+from a folder outside the repository: real apps are not committed. It runs only
+when `APKRADAR_REALDATA` names that folder, and is skipped otherwise (and in CI).
+Each subfolder with an `expected.json` is one case; the format is in the test's
+docstring.
+
 The changes in each release are listed in [CHANGELOG.md](CHANGELOG.md).
 Security issues: see [SECURITY.md](SECURITY.md).
 
