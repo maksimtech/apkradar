@@ -14,6 +14,15 @@ no version in this file has ever matched — 40 is not a month, and
 
 ### Fixed
 
+- **Renovate moves the Scout binary's commit and tag with docker/scout-action, in the same pull
+  request.** The github-actions manager updates only the `uses: docker/scout-action@<sha> # vX.Y.Z`
+  line; the commit and tag that `.github/scripts/fetch_scout_binary.sh` is called with, one step
+  before it in `docker-scout.yml`, stayed at 1.29.0, and `tests/test_scout_binary.py` failed the
+  Actions pull request (#184, 2026-12-10, 1.29.0 to 1.30.0). A regex manager in
+  `.github/renovate.json` reads the call as the same dependency, from the same GitHub tags, and a
+  rule puts it in the "GitHub Actions" group (`tests/test_renovate_config.py`), as in the other
+  five Radar (maksimtech/mailradar#231, maksimtech/cookieradar#159, maksimtech/patchradar#178,
+  maksimtech/exeradar#127, maksimtech/releaseradar#109).
 - **The Docker image installs the versions in `uv.lock`, with their hashes.** The Dockerfile
   installed apkradar with `pip install`, which resolved the ranges in `pyproject.toml` on the day
   of the build: the image published for 2026.50 carries google-play-scraper 1.4.0, released on
