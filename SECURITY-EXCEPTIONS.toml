@@ -666,3 +666,36 @@ reporting changed. Deleting a flaw that is demonstrably present because a \
 scanner fell silent is the one direction this file must not drift in.
 """
 review_by = "2026-12-31"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Node.js in the published image, from 2026-12-20. The lock pins playwright
+# 1.63.0 (Node 24.21.0, outside this flaw's range), but the image on Docker
+# Hub was rebuilt on 2026-12-17 from the v2026.50 tag, whose Dockerfile still
+# installed without the lock: pip took playwright 1.66.0 (Node 26.15.0). The
+# next image is built from the lock and carries no Node 26.
+# ─────────────────────────────────────────────────────────────────────────────
+
+[[exception]]
+id = "CVE-2026-143945"
+source = "Docker Scout"
+path = "/usr/local/lib/python3.14/site-packages/playwright/driver/node"
+where = "Node.js 26.15.0 bundled in playwright 1.66.0 (driver/node), image v2026.50"
+why = """
+V8's JSON.parse() corrupts memory when it rejects certain deeply nested, \
+malformed documents (Node 26.0.0 to 26.15.0, fixed in 26.15.1; Critical, CVSS \
+3.0 9.8 from the OpenJS CNA; CWE-416). The attacker has to choose the malformed \
+text that reaches JSON.parse().
+
+Not reached: in this image the binary cannot run. Measured in the `latest` \
+image (v2026.50, sha256:bf906623cec7) on amd64 and arm64 on 2026-12-20: \
+driver/node, the only Node binary in the image, stops at load time with \
+"libatomic.so.1: cannot open shared object file", before any JavaScript runs, \
+and no browser is installed (no ms-playwright directory). apkradar starts \
+Playwright only for the CookieRadar check of `audit --full`, which in the image \
+reports "CookieRadar: error", the case the README describes as the browser \
+not being able to run. Installing libatomic1 and a browser in the container \
+would make the driver run and end this entry. The review date is when the \
+next release replaces this image with one built from the lock, which has no \
+Node 26; Docker Scout then closes the alert.
+"""
+review_by = "2027-01-01"
