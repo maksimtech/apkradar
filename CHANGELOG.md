@@ -47,6 +47,13 @@ no version in this file has ever matched — 40 is not a month, and
 
 ### Security
 
+- **The Critical Node.js alert of 2026-12-20 is accepted: that Node cannot run in the image.**
+  Docker Scout started reporting CVE-2026-143945, a Critical use-after-free in V8's `JSON.parse()`,
+  against the Node 26.15.0 inside Playwright's driver in the published image. That image, rebuilt on
+  2026-12-17 from the v2026.50 tag, was installed without the lock and took playwright 1.66.0; the
+  lock pins 1.63.0, whose Node 24.21.0 the flaw does not affect. In the image the driver cannot even
+  start (`libatomic.so.1` is missing) and no browser is installed, so no JSON ever reaches it.
+  Review by 2027-01-01, when the next release has replaced the image.
 - **Two SQLite FTS5 alerts of 2026-12-19 are accepted: apkradar never reaches FTS5.**
   CVE-2026-154739 and CVE-2026-154740 are heap overflows in SQLite's full-text search, and Debian
   has no fix in any suite. Unlike the base-image entries of 2026-12-17, the vulnerable library is
