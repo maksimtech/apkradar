@@ -47,6 +47,8 @@ no version in this file has ever matched — 40 is not a month, and
 
 ### Security
 
+- **SQLite FTS5 CVE-2026-159452 is accepted: no apkradar command loads the library.** Debian has no fix in
+  trixie. The entry names no scanner, so it covers both Docker Scout and Trivy. Review by 2027-03-31.
 - **glibc CVE-2026-146838 is accepted: no locale in the image uses CP1255 or CP1258.** The flaw needs one of them
   to be selected; the image has only C, C.utf8 and POSIX. Debian has no fix in trixie. Review by 2027-03-31.
 - **The 27 accepted findings due on 2026-12-31 were reviewed: 24 renewed and 3 deleted.** 20 were

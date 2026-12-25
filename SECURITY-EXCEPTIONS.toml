@@ -562,6 +562,41 @@ measurements are at the head of this block.
 """
 review_by = "2027-03-31"
 
+[[exception]]
+id = "CVE-2026-159452"
+where = "sqlite3 3.46.1-7+deb13u2 (libsqlite3-0), python slim-trixie base image"
+why = """
+SQLite before 3.55.0: an FTS5 heap buffer overflow in \
+fts5PoslistFilterCallback(), reached by a column-filtered MATCH query on a \
+malformed FTS5 index, in a database file the attacker supplies or through SQL \
+that writes the FTS5 shadow tables (CVE record of 2026-12-24).
+
+No `source`, on purpose. Docker Scout reported it on 2026-12-25 (code-scanning \
+alert 147); Trivy reads the same package and may report it at any scan. An \
+entry tied to Docker Scout would leave Trivy's alert unexplained, and the \
+reason is the same whoever reports it.
+
+Debian, read on 2026-12-25: trixie is vulnerable and there is no decision \
+about it yet; fixed in forky and sid at 3.55.0-1. The function is in 3.46.1, \
+and the image's library runs a column-filtered MATCH query.
+
+Present and not reached: no apkradar command loads the library. Measured on \
+2026-12-25 in the four images at the head of this file, by recording the \
+libraries of every process and every database opened or SQL text run through \
+this one: 18 runs that cover the eight commands, `--full` included, and one \
+`audit` for each malformed APK, 60 on amd64 and 12 on arm64. None had the \
+library loaded, so it opened no database and ran no SQL. A Python that \
+queries an FTS5 table, the control, was seen doing all three. See also the \
+head of this block.
+
+Playwright's Node carries a SQLite of its own, which is not this package and \
+which that recording does not see: 3.54.1 in the v2026.50 image, where Node \
+does not start, and 3.53.4 in the 2026-12-25 build of main. It is reached from \
+JavaScript through `node:sqlite`, and no file of Playwright's driver names \
+that module. Look again when Playwright is updated.
+"""
+review_by = "2027-03-31"
+
 # ─────────────────────────────────────────────────────────────────────────────
 # CodeQL `py/incomplete-url-substring-sanitization`, twelve alerts across four test
 # files, read again line by line on 2026-12-25.
