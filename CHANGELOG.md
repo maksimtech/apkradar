@@ -47,6 +47,10 @@ no version in this file has ever matched — 40 is not a month, and
 
 ### Security
 
+- **glibc CVE-2026-146838 is accepted: no locale in the image uses CP1255 or CP1258.** The flaw needs one of them
+  to be selected; the image has only C, C.utf8 and POSIX. Debian has no fix in trixie. Review by 2027-03-31.
+- **The 27 accepted findings due on 2026-12-31 were reviewed: 24 renewed and 3 deleted.** 20 were
+  measured in the image, on amd64 and arm64, and 4 read again in the tests (`SECURITY-EXCEPTIONS.toml`).
 - **The Critical Node.js alert of 2026-12-20 is accepted: that Node cannot run in the image.**
   Docker Scout started reporting CVE-2026-143945, a Critical use-after-free in V8's `JSON.parse()`,
   against the Node 26.15.0 inside Playwright's driver in the published image. That image, rebuilt on
@@ -60,7 +64,7 @@ no version in this file has ever matched — 40 is not a month, and
   installed, and androguard brings two packages that use it (IPython and SQLAlchemy), but apkradar
   never loads them: it uses only androguard's APK parser, and importing all of apkradar in the image
   loads no sqlite module. Trivy reports both; Docker Scout reported them on two other Radars that
-  morning and stopped that evening, so only Trivy's are recorded. Review by 2026-12-31, with the
+  morning and stopped that evening, so only Trivy's are recorded. Review by 2027-03-31, with the
   other sqlite entries.
 - **Four base-image alerts of 2026-12-17 are accepted: the code they are about is not in the
   image.** CVE-2026-151128 and CVE-2026-151129 are in Perl's Module::Load, which ships in
@@ -69,7 +73,7 @@ no version in this file has ever matched — 40 is not a month, and
   CVE-2026-119586 is in the SQLite shell (`sqlite3`); the image has only `libsqlite3-0`. Measured
   in the `latest` image, rebuilt from v2026.50 on 2026-12-17, on amd64 and arm64: none of those
   packages is installed and none of the vulnerable files exists. Debian has no fix for any of
-  them in trixie. Review by 2026-12-31, with the other base-image entries.
+  them in trixie. Review by 2027-06-30, and by 2027-02-28 for CVE-2026-91094.
 - **shadow CVE-2026-150246 needed no entry.** Docker Scout reported it on 2026-12-17 against
   Debian's `shadow` 1:4.17.4-2+deb13u1; Debian fixed it in 1:4.17.5-0+deb13u1 (DSA-6714-1),
   and the `v2026.50` and `latest` images were rebuilt from scratch the same day by a dispatch of
@@ -78,8 +82,8 @@ no version in this file has ever matched — 40 is not a month, and
   reported it on 2026-12-10 against Debian's `perl` 5.40.1-6+deb13u1; the flaw is in
   CPAN::Meta::YAML, which ships in `perl-modules-5.40` and `libcpan-meta-yaml-perl`, and the image
   has only `perl-base`. Measured in the `latest` image on amd64 and arm64 on 2026-12-11: neither
-  package is installed and no `CPAN/Meta/YAML.pm` exists. Debian marks it no-dsa for trixie.
-  Review by 2026-12-31, with the other base-image entries.
+  package is installed and no `CPAN/Meta/YAML.pm` exists. Debian lists it as open in trixie.
+  Review by 2027-06-30, with the other perl entries.
 - **glibc CVE-2026-84243 and CVE-2026-136270 needed no entry.** Docker Scout reported both on
   2026-12-09 against libc6 2.41-12+deb13u5; Debian fixed them in 2.41-12+deb13u6 (DSA-6693-1), and
   the `v2026.50` and `latest` images were rebuilt on 2026-12-11 by a dispatch of the image
