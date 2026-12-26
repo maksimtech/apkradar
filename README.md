@@ -292,7 +292,7 @@ header. Column names are case-insensitive:
 | Column | Accepted names | Required |
 |---|---|---|
 | App file path | `APK Path`, `APK`, `Path`, `File` | Yes, for the app to be audited |
-| Package name | `Package Name`, `Package`, `PackageName`, `Pkg` | No |
+| Package name | `Package Name`, `Package`, `PackageName`, `Pkg`, `Bundle Identifier` | No |
 | App name | `App Name`, `App`, `Name`, `Title` | No |
 
 Example input (`apps.xlsx`):
