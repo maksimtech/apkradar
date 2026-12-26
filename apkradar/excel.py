@@ -40,7 +40,7 @@ def read_apk_list(path: str) -> list[ExcelRow]:
     Read APK list from Excel file.
 
     Supported column names (case-insensitive):
-    - Package Name / Package / PackageName / package_name
+    - Package Name / Package / PackageName / Pkg / Bundle Identifier
     - APK Path / APK / Path / apk_path
     - App Name / App / Name / app_name
 
@@ -72,7 +72,7 @@ def read_apk_list(path: str) -> list[ExcelRow]:
                 return headers[key]
         return None
 
-    pkg_col = find_col("package_name", "package", "packagename", "pkg")
+    pkg_col = find_col("package_name", "package", "packagename", "pkg", "bundle_identifier")
     path_col = find_col("apk_path", "apk", "path", "file")
     name_col = find_col("app_name", "app", "name", "title")
 
