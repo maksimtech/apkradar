@@ -24,6 +24,8 @@ no version in this file has ever matched — 40 is not a month, and
 
 ### Fixed
 
+- **The README says that the Docker image cannot run the CookieRadar check of `--full`:** it has no browser, and the
+  CookieRadar line reads `error`. The check works outside Docker, after `playwright install chromium`.
 - **Renovate moves the Scout binary's commit and tag with docker/scout-action, in the same pull
   request.** The github-actions manager updates only the `uses: docker/scout-action@<sha> # vX.Y.Z`
   line; the commit and tag that `.github/scripts/fetch_scout_binary.sh` is called with, one step
@@ -42,7 +44,7 @@ no version in this file has ever matched — 40 is not a month, and
   after it with `--no-deps`, and `pip check` stops the build if the lock does not satisfy it. uv
   0.13.9 comes from its own image, pinned to its digest, as a bind mount: it is in no layer of the
   image, and Renovate moves it after the same 14 days. Built locally for amd64 and arm64, every
-  one of the 63 dependencies in the image has the version `uv.lock` gives it, and the smoke test
+  one of the 62 dependencies in the image has the version `uv.lock` gives it, and the smoke test
   passes on both (`tests/test_docker_contract.py`).
 
 ### Security
@@ -53,13 +55,10 @@ no version in this file has ever matched — 40 is not a month, and
   to be selected; the image has only C, C.utf8 and POSIX. Debian has no fix in trixie. Review by 2027-03-31.
 - **The 27 accepted findings due on 2026-12-31 were reviewed: 24 renewed and 3 deleted.** 20 were
   measured in the image, on amd64 and arm64, and 4 read again in the tests (`SECURITY-EXCEPTIONS.toml`).
-- **The Critical Node.js alert of 2026-12-20 is accepted: that Node cannot run in the image.**
-  Docker Scout started reporting CVE-2026-143945, a Critical use-after-free in V8's `JSON.parse()`,
-  against the Node 26.15.0 inside Playwright's driver in the published image. That image, rebuilt on
-  2026-12-17 from the v2026.50 tag, was installed without the lock and took playwright 1.66.0; the
-  lock pins 1.63.0, whose Node 24.21.0 the flaw does not affect. In the image the driver cannot even
-  start (`libatomic.so.1` is missing) and no browser is installed, so no JSON ever reaches it.
-  Review by 2027-01-01, when the next release has replaced the image.
+- **`uv.lock` moves playwright from 1.63.0 to 1.66.0.** Its Node 26.15.0 has the fixes for the High CVEs of
+  the 24.22.1, 24.22.3 and 24.24.0 security releases, which Node 24.21.0 lacks; pyee is no longer needed.
+- **Node.js CVE-2026-143945 is accepted: Playwright's Node cannot start in the image**, on amd64 or arm64, because
+  `libatomic.so.1` is missing. Playwright 1.66.1 has the fix (Node 26.15.1). Review by 2027-01-31.
 - **Two SQLite FTS5 alerts of 2026-12-19 are accepted: apkradar never reaches FTS5.**
   CVE-2026-154739 and CVE-2026-154740 are heap overflows in SQLite's full-text search, and Debian
   has no fix in any suite. Unlike the base-image entries of 2026-12-17, the vulnerable library is

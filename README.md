@@ -92,6 +92,9 @@ system Chromium may also need system libraries; install them with:
 playwright install --with-deps chromium
 ```
 
+In the Docker image this check is not available, with `audit --full` or
+`batch --full`: the image has no browser, and the CookieRadar line reads `error`.
+
 Check the installation:
 
 ```
