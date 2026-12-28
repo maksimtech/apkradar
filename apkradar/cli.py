@@ -12,6 +12,7 @@ import re
 import socket
 import ssl
 import sys
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -1592,6 +1593,7 @@ def batch_excel(
     The Excel file must have columns:
     - 'Package Name' or 'APK Path' (required)
     - 'App Name' (optional)
+    - 'Platform Type', 'Platform' or 'OS' (optional)
 
     Examples:
         apkradar batch-excel registro.xlsx
@@ -1599,7 +1601,7 @@ def batch_excel(
         apkradar batch-excel registro.xlsx --augment
     """
     from apkradar.excel import read_apk_list, write_results
-    from apkradar.scanner import scan
+    from apkradar.scanner import ScanResult, scan
 
     console.print(f"\n[dim]Reading [bold]{escape(file)}[/bold]...[/dim]")
 
@@ -1616,11 +1618,24 @@ def batch_excel(
     console.print(f"[dim]Found {len(rows)} apps to audit[/dim]\n")
 
     results = []
+    has_non_android = any(row.non_android for row in rows)
+    skip_counts: Counter[str] = Counter()
     for row in rows:
         path = row.apk_path or row.package_name
         console.print(f"[cyan]Auditing {escape(row.app_name or path)}...[/cyan]")
 
-        if row.apk_path:
+        reason = row.skip_reason
+        if reason:
+            result = ScanResult(
+                apk_path=path,
+                package_name=row.package_name,
+                app_name=row.app_name,
+                skipped=True,
+                skip_reason=reason if has_non_android else "",
+            )
+            skip_counts[reason] += 1
+            console.print(f"  [dim]⏭️  SKIPPED — {reason}[/dim]")
+        else:
             result = scan(row.apk_path)
             if result.error:
                 # A file that could not be opened yields a result that knows
@@ -1629,19 +1644,6 @@ def batch_excel(
                 # needs to identify, unidentifiable. The registry knows both.
                 result.app_name = result.app_name or row.app_name
                 result.package_name = result.package_name or row.package_name
-        else:
-            # No APK path — create minimal result
-            from apkradar.scanner import ScanResult
-            result = ScanResult(
-                apk_path=row.package_name,
-                package_name=row.package_name,
-                app_name=row.app_name,
-                skipped=True,
-            )
-
-        if result.skipped:
-            console.print("  [dim]⏭️  SKIPPED — no APK path[/dim]")
-        else:
             # The same line as `batch`. The chain of ifs built here fell through
             # to "🟢 GOOD" for any other label, N/A included: a file that was
             # never opened came out GOOD, with 0 trackers.
@@ -1671,9 +1673,8 @@ def batch_excel(
         console.print(f"[red]❌ Error writing Excel: {escape(str(e))}[/red]")
         raise typer.Exit(1) from None
 
-    skipped = sum(1 for r in results if r.skipped)
-    if skipped:
-        console.print(f"[dim]⏭️  {skipped}/{len(results)} skipped — no APK path[/dim]")
+    for reason, count in skip_counts.items():
+        console.print(f"[dim]⏭️  {count}/{len(results)} skipped — {reason}[/dim]")
 
     failed = sum(1 for r in results if r.error)
     if failed:

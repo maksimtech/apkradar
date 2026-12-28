@@ -33,6 +33,13 @@ class ExcelRow:
     app_name: str
     package_name: str
     apk_path: str
+    non_android: bool = False
+
+    @property
+    def skip_reason(self) -> str:
+        if self.non_android:
+            return "not an Android app"
+        return "" if self.apk_path else "no APK path"
 
 
 def read_apk_list(path: str) -> list[ExcelRow]:
@@ -43,6 +50,7 @@ def read_apk_list(path: str) -> list[ExcelRow]:
     - Package Name / Package / PackageName / package_name
     - APK Path / APK / Path / apk_path
     - App Name / App / Name / app_name
+    - Platform Type / Platform / OS
 
     Args:
         path: Path to Excel file (.xlsx)
@@ -75,12 +83,14 @@ def read_apk_list(path: str) -> list[ExcelRow]:
     pkg_col = find_col("package_name", "package", "packagename", "pkg")
     path_col = find_col("apk_path", "apk", "path", "file")
     name_col = find_col("app_name", "app", "name", "title")
+    platform_col = find_col("platform_type", "platform", "os")
 
     rows = []
     for row_idx, row in enumerate(ws.iter_rows(min_row=2, values_only=True), 2):
         pkg = str(row[pkg_col - 1]).strip() if pkg_col and row[pkg_col - 1] else ""
         apk = str(row[path_col - 1]).strip() if path_col and row[path_col - 1] else ""
         name = str(row[name_col - 1]).strip() if name_col and row[name_col - 1] else ""
+        platform = str(row[platform_col - 1] or "").strip() if platform_col else ""
 
         if pkg or apk:
             rows.append(ExcelRow(
@@ -88,6 +98,8 @@ def read_apk_list(path: str) -> list[ExcelRow]:
                 app_name=name,
                 package_name=pkg,
                 apk_path=apk,
+                # Unknown labels should not suppress a usable APK.
+                non_android=platform.casefold() in {"apple", "ios", "ipados", "macos", "windows", "linux"},
             ))
 
     return rows
@@ -164,6 +176,7 @@ def write_results(
         "CRITICAL": "FFC7CE",  # red
     }
 
+    row_numbers: range | list[int] = range(2, len(results) + 2)
     if input_path and Path(input_path).exists():
         # Add result columns to existing file
         result_headers = ["Score", "Grade", "Trackers", "Permissions", "Extra-EU", "Tracker Names"]
@@ -172,7 +185,8 @@ def write_results(
             cell.font = Font(bold=True, color="FFFFFF")
             cell.fill = PatternFill(fill_type="solid", fgColor="1F4E79")
 
-        row_numbers = rows if rows is not None else range(2, len(results) + 2)
+        if rows is not None:
+            row_numbers = rows
         for row_idx, result in zip(row_numbers, results, strict=True):
             tracker_names = ", ".join(t.name for t in result.trackers)
             values = [
@@ -214,6 +228,16 @@ def write_results(
                 if col_idx == 6:  # Grade column
                     color = grade_colors.get(result.score_label, "FFFFFF")
                     cell.fill = PatternFill(fill_type="solid", fgColor=color)
+
+    # Keep the original columns (including Grade) intact for existing reports.
+    if any(result.skip_reason for result in results):
+        reason_col = ws.max_column + 1
+        header = ws.cell(row=1, column=reason_col, value="Skip Reason")
+        header.font = Font(bold=True, color="FFFFFF")
+        header.fill = PatternFill(fill_type="solid", fgColor="1F4E79")
+        for row_idx, result in zip(row_numbers, results, strict=True):
+            if result.skip_reason:
+                _write_cell(ws, row_idx, reason_col, result.skip_reason)
 
     # Auto-width columns. The cap of 50 keeps the columns with long tracker
     # lists in check; a SHA-256 digest asks for 64 and below that cap it would
