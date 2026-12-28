@@ -547,6 +547,11 @@ def test_the_image_does_not_ship_the_browser_cookieradar_needs(doc):
     assert "`playwright install chromium`" in doc
 
 
+def test_the_readme_says_the_image_cannot_run_the_cookieradar_check():
+    assert "playwright install" not in DOCKERFILE.read_text(encoding="utf-8")
+    assert "In the Docker image this check is not available" in prose(README.read_text(encoding="utf-8"))
+
+
 def test_nothing_is_sent_to_the_supplier(doc):
     for host in table_first_column(section(doc, "hosts")) | table_first_column(section(doc, "hosts-deps")):
         assert "maksimtech" not in host and "github" not in host, host

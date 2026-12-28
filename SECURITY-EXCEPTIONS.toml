@@ -35,7 +35,17 @@
 # architectures; "the 2026-12-25 build of main", below. The Debian packages were the same.
 # What differed is Playwright: 1.66.0 in the v2026.50 image, whose Node cannot start there,
 # and 1.63.0, from that day's lock, in the build of main, whose Node starts.
-# The Debian security tracker was read the same day: none of these findings was fixed
+#
+# Measured again on 2026-12-28, for the Node, libstdc++, SQLite and glibc entries, when the lock
+# moved to playwright 1.66.0: "the 2026-12-28 build", below. Two images, built locally from
+# main (eed0ae1) with that lock, with the versions of uv.lock and the same Debian packages:
+#   amd64  sha256:1555a1da821b686028efea2759d7e098b429facef14da9d1e119aa65d4f21961
+#   arm64  sha256:e7132b2ad18e4d178dd068c371ee7bc64f1a5490ca607c134c38dfb8126cd4ac
+# Node does not start in them. What it would do if it started was measured apart, in
+# throwaway containers of the same images with Debian's libatomic1 added: "with libatomic1
+# added", below. Each probe was first seen to catch what it looks for, on both architectures.
+#
+# The Debian security tracker was read on 2026-12-25: none of these findings was fixed
 # in trixie or trixie-security. In the image the process runs as the unprivileged user
 # `apkradar` (uid 1000), with Docker's default capability bounding set (no
 # CAP_SYS_ADMIN) and seccomp filter; no-new-privileges is not set, and no entry below
@@ -61,11 +71,13 @@
 #   with `--full`, which `audit` and `batch` take: the same, and libstdc++ (gcc-14),
 #                which greenlet needs.
 # Two of the commands use another program: `observe-device` needs adb, which is not in the
-# image, and `--full` starts Playwright's Node, a process of its own that differs by image:
+# image, and `--full` launches Playwright's Node, a process of its own that differs by image:
 #   v2026.50     it stops at load time, because libatomic.so.1 is missing, and runs nothing.
 #   2026-12-25 build of main: it starts, and has loaded glibc's libraries, libstdc++ and
 #                libgcc_s, none of the others. Playwright then stops because no browser is
 #                installed.
+#   2026-12-28 build: it stops at load time, as in v2026.50. Playwright still writes its
+#                messages to it, and nobody reads them.
 # So no site was opened in any run.
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -155,6 +167,9 @@ etree, which holds what androguard decodes from an APK, imports newlocale, and \
 that can only open a locale the image has. libpython imports wcstombs, and \
 works in the locale of the environment. No .py file under site-packages, \
 apkradar's included, calls setlocale or names those charsets.
+
+The locales, the 106 binaries and the .py files were read again on 2026-12-28 \
+in the build with playwright 1.66.0, with the same result.
 """
 review_by = "2027-03-31"
 
@@ -457,7 +472,8 @@ review_by = "2027-06-30"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # sqlite3: the library is installed, so these rest on what the programs that load it
-# do with it. Measured on 2026-12-25 in the image on amd64 and arm64: three ELF files
+# do with it. Measured on 2026-12-25 in the image on amd64 and arm64, and again in the
+# 2026-12-28 build (no Python file in its site-packages names FTS5 either): three ELF files
 # need or are libsqlite3.so.0. libsqlite3 itself. liblastlog2, which only lslogins
 # uses, and nothing runs lslogins. Python's _sqlite3 module, which two packages import,
 # both brought by androguard 4.1.4: IPython, for its history, and SQLAlchemy, through
@@ -576,8 +592,8 @@ alert 147); Trivy reads the same package and may report it at any scan. An \
 entry tied to Docker Scout would leave Trivy's alert unexplained, and the \
 reason is the same whoever reports it.
 
-Debian, read on 2026-12-25: trixie is vulnerable and there is no decision \
-about it yet; fixed in forky and sid at 3.55.0-1. The function is in 3.46.1, \
+Debian, read on 2026-12-28: trixie is vulnerable, no-dsa, "Minor issue"; fixed \
+in forky and sid at 3.55.0-1. The function is in 3.46.1, \
 and the image's library runs a column-filtered MATCH query.
 
 Present and not reached: no apkradar command loads the library. Measured on \
@@ -586,14 +602,18 @@ libraries of every process and every database opened or SQL text run through \
 this one: 18 runs that cover the eight commands, `--full` included, and one \
 `audit` for each malformed APK, 60 on amd64 and 12 on arm64. None had the \
 library loaded, so it opened no database and ran no SQL. A Python that \
-queries an FTS5 table, the control, was seen doing all three. See also the \
-head of this block.
+queries an FTS5 table, the control, was seen doing all three. The same runs on \
+the 2026-12-28 build, with the same control, gave the same result. See also \
+the head of this block.
 
 Playwright's Node carries a SQLite of its own, which is not this package and \
-which that recording does not see: 3.54.1 in the v2026.50 image, where Node \
-does not start, and 3.53.4 in the 2026-12-25 build of main. It is reached from \
-JavaScript through `node:sqlite`, and no file of Playwright's driver names \
-that module. Look again when Playwright is updated.
+which that recording does not see: 3.54.1 with playwright 1.66.0, which is \
+older than the fix. In the 2026-12-28 build Node does not start, so nothing \
+runs it. With libatomic1 added Node starts and does not load it: at the end of \
+`audit --full`, on two APKs, amd64 and arm64, no SQLite module was among the \
+built-in modules of any Node process, while a Node told to load it, the \
+control, listed it. No file of Playwright's driver names `node:sqlite`, the \
+module that reaches it. Look again when Playwright is updated.
 """
 review_by = "2027-03-31"
 
@@ -704,10 +724,12 @@ review_by = "2027-03-31"
 # into the two below.
 #
 # Both are flaws in libstdc++, the C++ runtime, not in the compiler: the reasons written
-# here until 2026-12-25 left that open. 24 ELF files link it or are it: apt's programs,
-# the library itself, greenlet's module and its test extension, and Playwright's Node.
-# With `--full` apkradar loads greenlet and starts Node, so the library is loaded: the two
-# reasons below are about the flawed functions, not about whether it is.
+# here until 2026-12-25 left that open. 24 ELF files link it or are it, the same number in
+# the 2026-12-28 build: apt's programs, the library itself, greenlet's module and its test
+# extension, and Playwright's Node.
+# With `--full` apkradar loads greenlet, so the library is loaded, and launches Node, which
+# loads it too where it starts: the two reasons below are about the flawed functions, not
+# about whether the library is loaded.
 # ─────────────────────────────────────────────────────────────────────────────
 
 [[exception]]
@@ -726,8 +748,10 @@ gcc-14 no-dsa for trixie, "Minor issue", fixed in sid and forky at 14.4.0-3 \
 cannot be removed, since apt links it. Loading the library does not reach the \
 flaw: a program has to use that template. Of the two that `--full` runs, \
 greenlet 3.5.6 does not (its sources), and Playwright's Node names no type of \
-that namespace, on amd64 or arm64. The others are apt's, which apkradar never \
-runs. See the head of this block.
+that namespace, on amd64 or arm64. Read again on 2026-12-28 for the Node of \
+playwright 1.66.0, which has its symbol table: it names none, and a program \
+that uses the template, the control, does. The others are apt's, which \
+apkradar never runs. See the head of this block.
 
 Docker Scout has not reported it since 2026-10-07T20:11:10Z, so the gate lists \
 the entry as settled. It is kept: libstdc++6 14.2.0-19 is still installed and \
@@ -749,22 +773,30 @@ Reviewed on 2026-12-25, measured that day (see the head of this file). Debian: \
 gcc-14 no-dsa for trixie, "Minor issue", fixed in sid and forky at 14.4.0-3, \
 no Debian bug recorded. Present: libstdc++6 14.2.0-19 is installed, and of the \
 106 binaries under /usr/local/lib/python3.14 one imports the aligned operator \
-*new* (symbol tables, amd64 and arm64): Playwright's Node, which `--full` \
-starts.
+*new* (symbol tables, amd64 and arm64, the same in the 2026-12-28 build): \
+Playwright's Node, which `--full` launches.
 
-Not reached: the flaw needs a very large size, and here nobody outside chooses \
-it. In the v2026.50 image (playwright 1.66.0) Node stops at load time, because \
-libatomic.so.1 is missing. In the 2026-12-25 build of main (playwright 1.63.0) \
-it starts and does call the function. Counted there on amd64 and arm64, with \
-no network and two different APKs, one of them with addresses of over 3,000 \
-characters: each Node made two calls, the larger for 256 bytes, and `node -e \
-0`, which is given no work, makes the same. All that Playwright sent to Node \
-was "initialize" and "launch", identical for both APKs and with none of their \
-names. Then it stops, because no browser is installed, before it is given an \
-address, so a site has no part in it.
+Not reached, and for two different reasons.
 
-Not measured: Node with a browser. Installing one in the container ends this \
-reason. See the head of this block.
+Where Node does not start, it calls nothing. That is the image: in v2026.50 \
+and in the 2026-12-28 build (playwright 1.66.0) it stops at load time, because \
+libatomic.so.1 is missing. The apkradar process itself never calls the \
+function during `audit --full`.
+
+Where Node starts, it does call the function, but the flaw needs a very large \
+size and nobody outside chooses it. Counted in the 2026-12-28 build with \
+libatomic1 added, on amd64 and arm64, with no network and two different APKs, \
+one of them with addresses of over 3,000 characters: each Node made two calls, \
+the larger for 256 bytes, and `node -e 0`, which is given no work, makes the \
+same. The control, one call for 4,096 bytes, was counted. All that Playwright \
+sent to Node was "initialize" and "launch", identical for both APKs and with \
+none of their names; an address sent on purpose, the control, was seen. Then \
+it stops, because no browser is installed, before it is given an address, so a \
+site has no part in it. The 2026-12-25 build of main (playwright 1.63.0), \
+where Node starts by itself, gave the same counts.
+
+Not measured: Node with a browser. Installing both libatomic1 and a browser in \
+the container ends this reason. See the head of this block.
 
 Docker Scout has not reported it since 2026-10-08T15:14:51Z, so the gate lists \
 the entry as settled. It is kept: the package is still installed and still \
@@ -773,34 +805,44 @@ unfixed in trixie, so only the reporting changed.
 review_by = "2027-03-31"
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Node.js in the published image, from 2026-12-20. The lock pins playwright
-# 1.63.0 (Node 24.21.0, outside this flaw's range), but the image on Docker
-# Hub was rebuilt on 2026-12-17 from the v2026.50 tag, whose Dockerfile still
-# installed without the lock: pip took playwright 1.66.0 (Node 26.15.0). The
-# next image is built from the lock and carries no Node 26.
+# Node.js inside Playwright's driver, from 2026-12-20. The lock pins playwright
+# 1.66.0 (Node 26.15.0), the version the v2026.50 image already carried. The one
+# before it in the lock, 1.63.0, has Node 24.21.0: outside this flaw's range, but
+# without the fixes for the High CVEs of the 24.22.1, 24.22.3 and 24.24.0 security
+# releases, which 26.15.0 has.
+#
+# Why 1.66.0 and not another: 1.64.1 has Node 24.22.1, which starts in the image and
+# lacks those of 24.22.3 and 24.24.0. 1.66.1 waits for the 14 days until 2027-01-01.
 # ─────────────────────────────────────────────────────────────────────────────
 
 [[exception]]
 id = "CVE-2026-143945"
 source = "Docker Scout"
 path = "/usr/local/lib/python3.14/site-packages/playwright/driver/node"
-where = "Node.js 26.15.0 bundled in playwright 1.66.0 (driver/node), image v2026.50"
+where = "Node.js 26.15.0 bundled in playwright 1.66.0 (driver/node)"
 why = """
 V8's JSON.parse() corrupts memory when it rejects certain deeply nested, \
 malformed documents (Node 26.0.0 to 26.15.0, fixed in 26.15.1; Critical, CVSS \
 3.0 9.8 from the OpenJS CNA; CWE-416). The attacker has to choose the malformed \
 text that reaches JSON.parse().
 
-Not reached: in this image the binary cannot run. Measured in the `latest` \
-image (v2026.50, sha256:bf906623cec7) on amd64 and arm64 on 2026-12-20: \
-driver/node, the only Node binary in the image, stops at load time with \
-"libatomic.so.1: cannot open shared object file", before any JavaScript runs, \
-and no browser is installed (no ms-playwright directory). apkradar starts \
-Playwright only for the CookieRadar check of `audit --full`, which in the image \
-reports "CookieRadar: error", the case the README describes as the browser \
-not being able to run. Installing libatomic1 and a browser in the container \
-would make the driver run and end this entry. The review date is when the \
-next release replaces this image with one built from the lock, which has no \
-Node 26; Docker Scout then closes the alert.
+Not reached: Node does not start in this image, because libatomic.so.1 is \
+missing. Measured on 2026-12-28 in the two images built from the lock with \
+playwright 1.66.0, amd64 and arm64 (digests at the head of this file): \
+driver/node, the only Node binary in them, stops at load time with \
+"libatomic.so.1: cannot open shared object file" and exit code 127, before any \
+JavaScript runs, and no file named libatomic is in the image. The same was \
+measured in the v2026.50 image on 2026-12-20. apkradar starts Playwright only \
+for the CookieRadar check of `--full`, which `audit` and `batch` take; in the \
+image that check reports "CookieRadar: error". What Playwright writes to Node \
+there, nobody reads.
+
+This reason ends as soon as the image has libatomic.so.1, with or without a \
+browser: with libatomic1 added, in a throwaway container, the same Node starts \
+on both architectures.
+
+The entry is deleted once an image with playwright 1.66.1, whose Node 26.15.1 \
+has the fix, is published and the alert closes: Docker Scout reads \
+maksimtech/apkradar:latest.
 """
-review_by = "2027-01-01"
+review_by = "2027-01-31"
