@@ -12,6 +12,8 @@ no version in this file has ever matched — 40 is not a month, and
 
 ## [Unreleased]
 
+## [2026.50.1] - 2026-12-29
+
 ### Added
 
 - **Opt-in tests against real apps, kept outside the repository.** `tests/test_realdata.py`
@@ -49,6 +51,8 @@ no version in this file has ever matched — 40 is not a month, and
 
 ### Security
 
+- **On Windows, `observe-device` no longer runs an `adb` found in the current folder.** `adb` is taken only from the
+  folders PATH names in full, and started by its full path; a path given in `--adb` is used as it is.
 - **SQLite FTS5 CVE-2026-159452 is accepted: no apkradar command loads the library.** Debian has no fix in
   trixie. The entry names no scanner, so it covers both Docker Scout and Trivy. Review by 2027-03-31.
 - **glibc CVE-2026-146838 is accepted: no locale in the image uses CP1255 or CP1258.** The flaw needs one of them
@@ -2071,7 +2075,8 @@ No functional changes (extractor and utils edge case tests).
   Debian Trixie.
 - `.github` and `Dockerfile` excluded from SonarCloud analysis.
 
-[Unreleased]: https://github.com/maksimtech/apkradar/compare/v2026.50...HEAD
+[Unreleased]: https://github.com/maksimtech/apkradar/compare/v2026.50.1...HEAD
+[2026.50.1]: https://github.com/maksimtech/apkradar/compare/v2026.50...v2026.50.1
 [2026.50]: https://github.com/maksimtech/apkradar/compare/v2026.49...v2026.50
 [2026.49]: https://github.com/maksimtech/apkradar/compare/v2026.48.1...v2026.49
 [2026.48.1]: https://github.com/maksimtech/apkradar/compare/v2026.48...v2026.48.1

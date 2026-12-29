@@ -15,8 +15,10 @@ that is what is being observed.
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
+import sys
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -42,6 +44,24 @@ class Run:
     screenshot: Path
 
 
+def _program(name: str) -> str:
+    """The program to start for `name`: `name` itself when it is a path, or its full path, from PATH.
+
+    Only the folders PATH names in full count. An entry that is empty or relative
+    is passed over: it names a different folder each time the current one changes.
+    shutil.which is not used because on Windows it adds the current folder to
+    those of PATH.
+    """
+    if os.path.dirname(name):
+        return name
+    file = f"{name}.exe" if sys.platform == "win32" and not Path(name).suffix else name
+    for folder in os.get_exec_path():
+        program = Path(folder, file)
+        if program.is_absolute() and program.is_file() and os.access(program, os.X_OK):
+            return str(program)
+    raise FileNotFoundError("it is in none of the folders PATH names in full; give its path with --adb")
+
+
 class Device:
     """One device as adb reaches it. `adb` is the program, as an argv prefix."""
 
@@ -49,13 +69,14 @@ class Device:
         self._prefix = [*adb, *(["-s", serial] if serial else [])]
 
     def adb(self, *args: str) -> subprocess.CompletedProcess[str]:
+        name, *rest = self._prefix
         try:
             return subprocess.run(
-                [*self._prefix, *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                [_program(name), *rest, *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
                 check=False,
             )
         except OSError as exc:
-            raise DeviceError(f"cannot run adb ({self._prefix[0]}): {exc.strerror or exc}") from exc
+            raise DeviceError(f"cannot run adb ({name}): {exc.strerror or exc}") from exc
 
     def shell(self, *words: str) -> subprocess.CompletedProcess[str]:
         return self.adb("shell", *words)
