@@ -133,7 +133,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.24.0" },
     { name = "hypothesis", marker = "extra == 'dev'", specifier = ">=6.140" },
     { name = "jinja2", specifier = ">=3.1.0" },
-    { name = "mailradar", specifier = ">=2026.47" },
+    { name = "mailradar", specifier = ">=2026.49.1" },
     { name = "mutmut", marker = "extra == 'dev'", specifier = ">=3.8" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.18" },
     { name = "openpyxl", specifier = ">=3.1.0" },
@@ -1223,7 +1223,7 @@ wheels = [
 
 [[package]]
 name = "mailradar"
-version = "2026.49"
+version = "2026.49.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
@@ -1233,9 +1233,9 @@ dependencies = [
     { name = "rich" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/91/58/40e7e28b92530457d820786d9fd158e450ab2d9f47c67541ff30898707ff/mailradar-2026.49.tar.gz", hash = "sha256:c5fd2222e4a512000b02ea8e3d88f3753e3eed5a811a37bf34f0eda66870a5c6", size = 708463, upload-time = "2026-12-07T07:55:04.546Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/56/40/9247b33ce0b5713d78626f6be207d40f6a4d3d6f4f5f33008b1494a42b42/mailradar-2026.49.1.tar.gz", hash = "sha256:75ecb3a502707095a251268d4caf2c703d3d4a29e380260d4e90749e9037db4d", size = 728540, upload-time = "2026-12-29T13:06:14.327Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1b/58/1f95274a9eb95e60f2d04094da321fffbac8e662d8f47ecb8b7f546279eb/mailradar-2026.49-py3-none-any.whl", hash = "sha256:17a24a067479aba7634c3fc7014e7137fb659c6d3a6f0a201d496e928ed6bd1f", size = 193119, upload-time = "2026-12-07T07:55:03.197Z" },
+    { url = "https://files.pythonhosted.org/packages/d4/6d/00c362b159696890fb12f801887cef105bc6683370acc837ab26986c5e77/mailradar-2026.49.1-py3-none-any.whl", hash = "sha256:935a6438daeb9cc0f18070e49943997956bd861eee5b33267dfe17b4d35e5fd8", size = 193503, upload-time = "2026-12-29T13:06:12.859Z" },
 ]
 
 [[package]]
