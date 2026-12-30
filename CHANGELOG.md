@@ -12,6 +12,13 @@ no version in this file has ever matched — 40 is not a month, and
 
 ## [Unreleased]
 
+## [2026.50.2] - 2026-12-30
+
+### Security
+
+- **mailradar 2026.49.1 or later is required, for GHSA-qv4j-hgc5-m844.** Upgrading apkradar left the old version in
+  place. apkradar does not use the part with the flaw, but it also installs the `mailradar` command.
+
 ## [2026.50.1] - 2026-12-29
 
 ### Added
@@ -2075,7 +2082,8 @@ No functional changes (extractor and utils edge case tests).
   Debian Trixie.
 - `.github` and `Dockerfile` excluded from SonarCloud analysis.
 
-[Unreleased]: https://github.com/maksimtech/apkradar/compare/v2026.50.1...HEAD
+[Unreleased]: https://github.com/maksimtech/apkradar/compare/v2026.50.2...HEAD
+[2026.50.2]: https://github.com/maksimtech/apkradar/compare/v2026.50.1...v2026.50.2
 [2026.50.1]: https://github.com/maksimtech/apkradar/compare/v2026.50...v2026.50.1
 [2026.50]: https://github.com/maksimtech/apkradar/compare/v2026.49...v2026.50
 [2026.49]: https://github.com/maksimtech/apkradar/compare/v2026.48.1...v2026.49
