@@ -108,7 +108,7 @@ def mentions_of(domain: str, apk_path: str | Path) -> Mention:
 
     name = domain.strip().lower()
     host = re.escape(name)
-    text = data.decode("latin-1").lower()
+    text = data.lower().decode("latin-1")
 
     occurrences = re.findall(f"{_NOT_A_LABEL_CHAR_BEFORE}{_WWW}{host}{_NOT_A_LABEL_CHAR}", text)
 
