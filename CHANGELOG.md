@@ -12,6 +12,11 @@ no version in this file has ever matched — 40 is not a month, and
 
 ## [Unreleased]
 
+### Fixed
+
+- **`audit --full` and `send` use less memory on large APKs:** about a third less at the peak on a 154 MiB app.
+  The results are the same, and `audit` without `--full` uses as much as before.
+
 ## [2026.50.2] - 2026-12-30
 
 ### Security

@@ -676,7 +676,8 @@ def scan(apk_path: str, lookup_publisher: bool = False) -> ScanResult:
             return result
 
         # SHA256 hash of original file
-        result.sha256 = hashlib.sha256(Path(apk_path).read_bytes()).hexdigest()
+        with open(apk_path, "rb") as handle:
+            result.sha256 = hashlib.file_digest(handle, "sha256").hexdigest()
 
         # Native code: the base APK's lib/ directories and, in a bundle, the ABI
         # splits next to it, which is where a bundle ships its native code.
