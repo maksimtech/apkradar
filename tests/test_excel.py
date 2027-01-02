@@ -52,6 +52,20 @@ def _make_xlsx(data: list[dict]) -> str:
 
 class TestReadApkList(unittest.TestCase):
 
+    def test_bundle_identifier_as_package_name(self):
+        tmp = _make_xlsx([
+            {"App Name": "Notes", "Platform Type": "Android", "Bundle Identifier": "com.example.notes"},
+        ])
+        self.addCleanup(os.unlink, tmp)
+        self.assertEqual(read_apk_list(tmp), [ExcelRow(2, "Notes", "com.example.notes", "")])
+
+    def test_package_name_takes_precedence_over_bundle_identifier(self):
+        tmp = _make_xlsx([
+            {"Bundle Identifier": "com.example.other", "Package Name": "com.example.notes"},
+        ])
+        self.addCleanup(os.unlink, tmp)
+        self.assertEqual(read_apk_list(tmp)[0].package_name, "com.example.notes")
+
     def test_read_package_name_column(self):
         tmp = _make_xlsx([
             {"App Name": "Test App", "Package Name": "com.example.app"},
