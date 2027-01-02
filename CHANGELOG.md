@@ -12,6 +12,11 @@ no version in this file has ever matched — 40 is not a month, and
 
 ## [Unreleased]
 
+### Security
+
+- **`uv.lock` moves playwright from 1.66.0 to 1.66.1:** its driver has Node 26.15.1 instead of 26.15.0. The exception
+  for CVE-2026-143945 stays: the scan reads the published image, which has the older version.
+
 ### Fixed
 
 - **`audit --full` and `send` use less memory on large APKs:** about a third less at the peak on a 154 MiB app.

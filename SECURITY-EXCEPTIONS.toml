@@ -613,7 +613,10 @@ runs it. With libatomic1 added Node starts and does not load it: at the end of \
 `audit --full`, on two APKs, amd64 and arm64, no SQLite module was among the \
 built-in modules of any Node process, while a Node told to load it, the \
 control, listed it. No file of Playwright's driver names `node:sqlite`, the \
-module that reaches it. Look again when Playwright is updated.
+module that reaches it. Measured again on 2027-01-02 for playwright 1.66.1 \
+(Node 26.15.1), in images built that day for amd64 and arm64: still 3.54.1, \
+and the same answers on every point of this paragraph. Look again when \
+Playwright is updated.
 """
 review_by = "2027-03-31"
 
@@ -805,14 +808,17 @@ unfixed in trixie, so only the reporting changed.
 review_by = "2027-03-31"
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Node.js inside Playwright's driver, from 2026-12-20. The lock pins playwright
-# 1.66.0 (Node 26.15.0), the version the v2026.50 image already carried. The one
-# before it in the lock, 1.63.0, has Node 24.21.0: outside this flaw's range, but
-# without the fixes for the High CVEs of the 24.22.1, 24.22.3 and 24.24.0 security
-# releases, which 26.15.0 has.
+# Node.js inside Playwright's driver, from 2026-12-20. Since 2027-01-02 the lock pins
+# playwright 1.66.1 (Node 26.15.1, which has the fix). The entry stays until an image
+# with it is published: the scan reads the published one, which has 1.66.0.
+#
+# What follows is about 1.66.0 (Node 26.15.0), the version the v2026.50 image already
+# carried. The one before it in the lock, 1.63.0, has Node 24.21.0: outside this flaw's
+# range, but without the fixes for the High CVEs of the 24.22.1, 24.22.3 and 24.24.0
+# security releases, which 26.15.0 has.
 #
 # Why 1.66.0 and not another: 1.64.1 has Node 24.22.1, which starts in the image and
-# lacks those of 24.22.3 and 24.24.0. 1.66.1 waits for the 14 days until 2027-01-01.
+# lacks those of 24.22.3 and 24.24.0. 1.66.1 waited for the 14 days until 2027-01-01.
 # ─────────────────────────────────────────────────────────────────────────────
 
 [[exception]]
