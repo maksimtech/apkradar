@@ -66,6 +66,39 @@ class TestReadApkList(unittest.TestCase):
         self.addCleanup(os.unlink, tmp)
         self.assertEqual(read_apk_list(tmp)[0].package_name, "com.example.notes")
 
+    def test_blank_package_name_falls_back_to_bundle_identifier(self):
+        for blank in (None, "", "   "):
+            with self.subTest(blank=blank):
+                tmp = _make_xlsx([
+                    {"App Name": "Notes", "Package Name": blank, "Bundle Identifier": "com.example.notes"},
+                    {"App Name": "Maps", "Package Name": "com.example.maps", "Bundle Identifier": "com.example.other"},
+                ])
+                self.addCleanup(os.unlink, tmp)
+                self.assertEqual(read_apk_list(tmp), [
+                    ExcelRow(2, "Notes", "com.example.notes", ""),
+                    ExcelRow(3, "Maps", "com.example.maps", ""),
+                ])
+
+    def test_platform_labels_that_are_not_android(self):
+        for platform in (
+            "iPhone", "iPad", "iOS/iPadOS", "tvOS", "Windows 11", "macOS 15.2", "Mac", "Mac OS X", "Apple",
+        ):
+            with self.subTest(platform=platform):
+                tmp = _make_xlsx([{"Platform": platform, "APK Path": "notes.apk"}])
+                self.addCleanup(os.unlink, tmp)
+                self.assertEqual(read_apk_list(tmp)[0].skip_reason, "not an Android app")
+
+    def test_platform_labels_that_keep_the_apk(self):
+        """A label that names Android, or that says nothing known, never hides an APK."""
+        for platform in (
+            "Android", "Android 16", "iOS/Android", "Windows Subsystem for Android", "Unknown", "iosandroid",
+            "Other (not iOS)", "iOS + AndroidTV",
+        ):
+            with self.subTest(platform=platform):
+                tmp = _make_xlsx([{"Platform": platform, "APK Path": "notes.apk"}])
+                self.addCleanup(os.unlink, tmp)
+                self.assertEqual(read_apk_list(tmp)[0].skip_reason, "")
+
     def test_read_package_name_column(self):
         tmp = _make_xlsx([
             {"App Name": "Test App", "Package Name": "com.example.app"},
