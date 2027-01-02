@@ -282,6 +282,7 @@ class ScanResult:
     native_abis: list[str] = field(default_factory=list)
     error: str | None = None
     skipped: bool = False
+    skip_reason: str = ""
 
     @property
     def dex_endpoints(self) -> list[HostFound]:

@@ -113,3 +113,71 @@ def test_write_results_alone_does_the_same(tmp_path):
     assert ws["B2"].value == "com.example.gone"
     assert ws["C2"].value in (None, "")
     assert (ws["G2"].value, ws["H2"].value, ws["I2"].value) in ((None, None, None), ("", "", ""))
+
+
+def test_mixed_inventory_counts_skip_reasons_separately(tmp_path):
+    wb = openpyxl.Workbook()
+    wb.active.append(["App Name", "Platform Type", "Package Name"])
+    wb.active.append(["Notes", "Android", "com.example.notes"])
+    wb.active.append(["Viewer", "Apple", "com.example.viewer"])
+    src, out = tmp_path / "apps.xlsx", tmp_path / "report.xlsx"
+    wb.save(src)
+
+    outcome = runner.invoke(app, ["batch-excel", str(src), "-o", str(out)])
+
+    assert outcome.exit_code == 0, outcome.output
+    assert "SKIPPED — not an Android app" in outcome.output
+    assert "1/2 skipped — not an Android app" in outcome.output
+    assert "1/2 skipped — no APK path" in outcome.output
+    sheet = openpyxl.load_workbook(out).active
+    assert sheet[1][-1].value == "Skip Reason"
+    assert sheet[2][-1].value == "no APK path"
+    assert sheet[3][-1].value == "not an Android app"
+    assert sheet["F3"].value == "SKIPPED"
+    assert sheet["E3"].value is None
+
+
+@pytest.mark.parametrize(("header", "platform"), [("Platform", " iOS "), ("OS", "iPadOS")])
+def test_platform_checked_before_opening_a_file_in_augment_mode(tmp_path, header, platform):
+    apk = write_apk(tmp_path / "notes.apk", manifest("com.example.notes"))
+    wb = openpyxl.Workbook()
+    wb.active.append(["App Name", header, "APK Path"])
+    wb.active.append(["Notes", "Android", apk])
+    wb.active.append([])
+    wb.active.append(["Viewer", platform, "missing.ipa"])
+    src = tmp_path / "apps.xlsx"
+    wb.save(src)
+
+    outcome = runner.invoke(app, ["batch-excel", str(src), "--augment"])
+
+    assert outcome.exit_code == 0, outcome.output
+    assert "1/2 skipped — not an Android app" in outcome.output
+    assert "no APK path" not in outcome.output
+    sheet = openpyxl.load_workbook(src).active
+    assert sheet["D2"].value == 100
+    assert sheet[2][-1].value is None
+    assert sheet[3][-1].value is None
+    assert sheet["E4"].value == "SKIPPED"
+    assert sheet[4][-1].value == "not an Android app"
+
+
+def test_no_platform_column_keeps_original_report_layout(report):
+    assert report.max_column == 11
+    assert report["K1"].value == "SHA256"
+
+
+@pytest.mark.parametrize("platform", [None, "Unknown"])
+def test_blank_or_unknown_platform_still_audits_an_apk(tmp_path, platform):
+    apk = write_apk(tmp_path / "notes.apk", manifest("com.example.notes"))
+    wb = openpyxl.Workbook()
+    wb.active.append(["Platform", "APK Path"])
+    wb.active.append([platform, apk])
+    src, out = tmp_path / "apps.xlsx", tmp_path / "report.xlsx"
+    wb.save(src)
+
+    outcome = runner.invoke(app, ["batch-excel", str(src), "-o", str(out)])
+
+    assert outcome.exit_code == 0, outcome.output
+    sheet = openpyxl.load_workbook(out).active
+    assert sheet["E2"].value == 100
+    assert sheet.max_column == 11
