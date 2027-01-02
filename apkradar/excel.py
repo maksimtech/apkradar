@@ -4,6 +4,7 @@ Read APK lists from Excel and write audit results to Excel.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,6 +28,23 @@ def _write_cell(ws, row: int, column: int, value):
     return cell
 
 
+# First word of a platform label that is not Android: "iOS/iPadOS", "Windows 11".
+NON_ANDROID_PLATFORMS = frozenset({
+    "apple", "ios", "ipad", "ipados", "iphone", "linux", "mac", "macos", "tvos", "windows",
+})
+
+
+def _is_non_android(platform: str) -> bool:
+    """Whether a platform label says the app is not for Android.
+
+    Unknown labels, and any that also names Android ("iOS + AndroidTV"), say no:
+    they should not suppress a usable APK.
+    """
+    label = platform.casefold()
+    words = re.findall(r"[a-z]+", label)
+    return bool(words) and words[0] in NON_ANDROID_PLATFORMS and "android" not in label
+
+
 @dataclass
 class ExcelRow:
     row_number: int
@@ -47,7 +65,8 @@ def read_apk_list(path: str) -> list[ExcelRow]:
     Read APK list from Excel file.
 
     Supported column names (case-insensitive):
-    - Package Name / Package / PackageName / Pkg / Bundle Identifier
+    - Package Name / Package / PackageName / Pkg
+    - Bundle Identifier, for the rows whose package name is blank or missing
     - APK Path / APK / Path / apk_path
     - App Name / App / Name / app_name
     - Platform Type / Platform / OS
@@ -80,7 +99,8 @@ def read_apk_list(path: str) -> list[ExcelRow]:
                 return headers[key]
         return None
 
-    pkg_col = find_col("package_name", "package", "packagename", "pkg", "bundle_identifier")
+    pkg_col = find_col("package_name", "package", "packagename", "pkg")
+    bundle_col = find_col("bundle_identifier")
     path_col = find_col("apk_path", "apk", "path", "file")
     name_col = find_col("app_name", "app", "name", "title")
     platform_col = find_col("platform_type", "platform", "os")
@@ -88,6 +108,8 @@ def read_apk_list(path: str) -> list[ExcelRow]:
     rows = []
     for row_idx, row in enumerate(ws.iter_rows(min_row=2, values_only=True), 2):
         pkg = str(row[pkg_col - 1]).strip() if pkg_col and row[pkg_col - 1] else ""
+        if not pkg and bundle_col:
+            pkg = str(row[bundle_col - 1] or "").strip()
         apk = str(row[path_col - 1]).strip() if path_col and row[path_col - 1] else ""
         name = str(row[name_col - 1]).strip() if name_col and row[name_col - 1] else ""
         platform = str(row[platform_col - 1] or "").strip() if platform_col else ""
@@ -98,8 +120,7 @@ def read_apk_list(path: str) -> list[ExcelRow]:
                 app_name=name,
                 package_name=pkg,
                 apk_path=apk,
-                # Unknown labels should not suppress a usable APK.
-                non_android=platform.casefold() in {"apple", "ios", "ipados", "macos", "windows", "linux"},
+                non_android=_is_non_android(platform),
             ))
 
     return rows

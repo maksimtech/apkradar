@@ -16,6 +16,12 @@ no version in this file has ever matched — 40 is not a month, and
 
 - **`audit --full` and `send` use less memory on large APKs:** about a third less at the peak on a 154 MiB app.
   The results are the same, and `audit` without `--full` uses as much as before.
+- **`batch-excel` reads the package name from `Bundle Identifier`:** sheets with only that column came out empty.
+  Thanks to @leofratu (#206).
+- **`batch-excel` skips apps that are not for Android with their own reason,** read from a platform column and shown
+  in the summary and in the report. Thanks to @DunDunDunbb (#208).
+- **`batch-excel` also recognises iPhone, iPad, iOS/iPadOS, Mac, tvOS and Windows 11 as not Android,** and a row with a
+  blank `Package Name` takes its `Bundle Identifier` instead of being left out.
 
 ## [2026.50.2] - 2026-12-30
 

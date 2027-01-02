@@ -331,11 +331,16 @@ Without `--output`, the report is written next to the input file as
 APKRadar does not download apps. Rows that have a package name but no file
 path are marked `SKIPPED`, with an empty score.
 
-Rows marked Apple, iOS, iPadOS, macOS, Windows or Linux (case-insensitive)
-are skipped as `not an Android app` even if a file path is present. The summary
+`Bundle Identifier` is used for the rows whose package name is blank, or when
+there is no package name column.
+
+Rows whose platform starts with Apple, iOS, iPadOS, iPhone, iPad, Mac, macOS, tvOS,
+Windows or Linux (case-insensitive, so `iOS/iPadOS` and `Windows 11` too) are
+skipped as `not an Android app` even if a file path is present. The summary
 counts them separately from rows missing an APK path. Blank or unrecognised
-platforms follow the usual APK path rules. If any row is skipped as non-Android,
-both report modes append a `Skip Reason` column for all skipped rows.
+platforms, and those that also name Android, follow the usual APK path rules.
+If any row is skipped as non-Android, both report modes append a `Skip Reason`
+column for all skipped rows.
 
 The output workbook contains these columns: App Name, Package Name, Format,
 Version, Score, Grade (colour-coded), Trackers, Sensitive Permissions,
